@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>场景照片评定</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #222831;
+      background: #f2f3f5;
+      --surface: #fff;
+      --border: #d8dde3;
+      --muted: #4e5966;
+      --blue: #214d72;
+      --selected: #e8f1fa;
+      --error: #a02632;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { width: min(100%, 760px); margin: 0 auto; padding: 18px 22px; }
+    h1 { margin: 0; font-size: clamp(1.5rem, 3.4vw, 2.05rem); line-height: 1.3; }
+    p { line-height: 1.65; }
+    button, input { font: inherit; }
+    button:focus-visible, input:focus-visible, .choice input:focus-visible + span {
+      outline: 3px solid #3974a4;
+      outline-offset: 3px;
+    }
+
+    .page-card {
+      margin: clamp(8px, 4vh, 38px) auto 0;
+      padding: clamp(18px, 4vw, 34px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+    }
+    .instructions { margin: 14px 0 22px; }
+    .instructions p { margin: 0.7rem 0; }
+    .categories {
+      margin: 14px 0;
+      padding: 12px 16px;
+      background: #f3f5f7;
+      border-radius: 10px;
+      line-height: 1.5;
+    }
+    .categories div { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; }
+    .categories div + div { margin-top: 6px; }
+    .categories dt { font-weight: 650; }
+    .categories dd { margin: 0; color: var(--muted); }
+    .form-area { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--border); }
+    .field-label { margin: 0 0 5px; display: block; font-weight: 650; }
+    .hint { color: var(--muted); font-size: 0.9rem; margin: 5px 0 0; }
+    .name-input {
+      width: min(100%, 22rem);
+      min-height: 44px;
+      border: 1px solid #aeb8c4;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .name-input[aria-invalid="true"] { border-color: var(--error); }
+    .error { color: var(--error); font-size: 0.9rem; margin: 5px 0 0; }
+    .file-input { max-width: 100%; color: var(--muted); font-size: 0.9rem; }
+    .file-input::file-selector-button {
+      padding: 8px 12px;
+      margin-right: 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #f3f5f7;
+      cursor: pointer;
+    }
+
+    .button {
+      width: fit-content;
+      min-height: 44px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 16px;
+      background: var(--blue);
+      color: #fff;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .button:hover { background: #183e5d; }
+    .button:disabled { background: #e4e8ed; color: #4e5966; cursor: default; }
+    .button.secondary { background: var(--surface); color: var(--blue); border-color: var(--border); }
+    .button.secondary:hover { background: var(--selected); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    .trial-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .trial-header h1 { font-size: 1.2rem; }
+    .counter { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+    .progress {
+      display: block;
+      width: 100%;
+      height: 6px;
+      margin: 8px 0 12px;
+      border: 0;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #e1e5e9;
+      color: var(--blue);
+    }
+    .progress::-webkit-progress-bar { background: #e1e5e9; }
+    .progress::-webkit-progress-value { background: var(--blue); }
+    .progress::-moz-progress-bar { background: var(--blue); }
+    .photo-frame {
+      display: grid;
+      place-items: center;
+      padding: 8px;
+      border: 1px solid #d7d7d7;
+      border-radius: 12px;
+      background: #e4e4e4;
+    }
+    .photo {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: min(100%, 425px, max(215px, calc(100vh - 326px)));
+      width: min(100%, 425px, max(215px, calc(100dvh - 326px)));
+      aspect-ratio: 1;
+    }
+    .photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+    .photo-message { padding: 12px; text-align: center; }
+    .photo-message p { margin: 0 0 8px; }
+    .photo-message .button { min-height: 38px; font-size: 0.9rem; }
+
+    .rating-card {
+      margin-top: 12px;
+      padding: 14px 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+    fieldset + fieldset { margin-top: 13px; }
+    legend { margin-bottom: 7px; padding: 0; font-weight: 650; }
+    .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .choices.confidence { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .choice { position: relative; }
+    .choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .choice span {
+      display: grid;
+      place-items: center;
+      min-height: 43px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .choice:hover input:not(:disabled) + span { border-color: var(--blue); }
+    .choice input:checked + span { color: #163e62; border-color: var(--blue); background: var(--selected); font-weight: 650; }
+    .choice input:disabled:not(:checked) + span { color: #5d6670; background: #f6f7f8; cursor: default; }
+    .scale-endpoints { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; color: var(--muted); font-size: 0.85rem; }
+    .finish-note { margin: 10px 0 19px; }
+
+    @media (max-width: 460px) {
+      main { padding: 12px; }
+      .rating-card { padding: 12px; }
+      .choices { gap: 5px; }
+      .categories { padding: 10px 12px; }
+      .categories div { grid-template-columns: 4.25em 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="welcome" class="page-card" aria-labelledby="welcome-heading">
+      <h1 id="welcome-heading">场景照片评定</h1>
+
+      <!-- 指导语草稿。修改指导语时可直接编辑这一段。 -->
+      <div class="instructions">
+        <p>本任务共有 <strong>110 张照片</strong>。请根据照片中可见的环境线索，判断每张照片最可能是在什么环境中拍摄的。</p>
+        <dl class="categories">
+          <div><dt>室内</dt><dd>房间或其他建筑物内部。</dd></div>
+          <div><dt>自然室外</dt><dd>以森林、山地、水域等自然环境为主的室外场所。</dd></div>
+          <div><dt>城市室外</dt><dd>以街道、建筑或其他人工设施为主的室外场所。</dd></div>
+        </dl>
+        <p>请选择你认为最符合的一类，再评价对这项判断的把握。<strong>1 分表示非常不确定，5 分表示非常确定。</strong>两项都选好后，页面会自动显示下一张照片。</p>
+        <p>完成后，请下载 Excel 结果文件并交给研究者。</p>
+      </div>
+
+      <form id="start-form" class="form-area" novalidate>
+        <div id="source-field" hidden>
+          <label class="field-label" for="photo-folder">照片文件夹</label>
+          <input class="file-input" id="photo-folder" type="file" webkitdirectory multiple aria-describedby="source-hint source-status">
+          <p id="source-hint" class="hint">选择本机的 target_110_images 文件夹。照片会在本机读取。</p>
+          <p id="source-status" class="hint" role="status" hidden></p>
+        </div>
+        <div id="name-field">
+          <label class="field-label" for="participant-name">姓名拼音</label>
+          <input class="name-input" id="participant-name" type="text" pattern="[A-Za-z]+" required
+            autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ZhangSan" aria-describedby="name-hint name-error">
+          <p id="name-hint" class="hint">仅输入英文字母 A–Z 或 a–z，姓和名连写。</p>
+          <p id="name-error" class="error" role="alert" hidden>请输入姓名拼音，只能使用英文字母。</p>
+        </div>
+        <p id="resume-note" class="hint" hidden></p>
+        <p id="start-status" class="hint" role="status" hidden></p>
+        <div class="actions"><button id="start-button" class="button" type="submit" disabled>开始评定</button></div>
+      </form>
+      <noscript><p class="error">请在浏览器中启用 JavaScript 后打开此文件。</p></noscript>
+    </section>
+
+    <section id="trial" aria-labelledby="trial-heading" hidden>
+      <div class="trial-header">
+        <h1 id="trial-heading">场景照片评定</h1>
+        <span class="counter" id="counter" aria-live="polite"></span>
+      </div>
+      <progress class="progress" id="progress" value="0" max="110" aria-label="完成进度"></progress>
+      <div class="photo-frame">
+        <div class="photo">
+          <div id="photo-slot"></div>
+          <div class="photo-message" id="photo-message">
+            <p id="photo-status" role="status">正在加载照片…</p>
+            <div class="actions" id="photo-recovery" hidden>
+              <button id="retry-photo" class="button secondary" type="button">重新加载</button>
+              <button id="choose-folder" class="button secondary" type="button">重新选择文件夹</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <form id="rating-form" class="rating-card">
+        <fieldset disabled>
+          <legend>这张照片是在室内、自然室外还是城市室外拍摄的？</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="category" value="室内"><span>室内</span></label>
+            <label class="choice"><input type="radio" name="category" value="自然室外"><span>自然室外</span></label>
+            <label class="choice"><input type="radio" name="category" value="城市室外"><span>城市室外</span></label>
+          </div>
+        </fieldset>
+        <fieldset disabled>
+          <legend>分类确信程度</legend>
+          <div class="choices confidence">
+            <label class="choice"><input type="radio" name="confidence" value="1" aria-label="1，非常不确定"><span>1</span></label>
+            <label class="choice"><input type="radio" name="confidence" value="2"><span>2</span></label>
+            <label class="choice"><input type="radio" name="confidence" value="3"><span>3</span></label>
+            <label class="choice"><input type="radio" name="confidence" value="4"><span>4</span></label>
+            <label class="choice"><input type="radio" name="confidence" value="5" aria-label="5，非常确定"><span>5</span></label>
+          </div>
+          <div class="scale-endpoints" aria-hidden="true"><span>非常不确定</span><span>非常确定</span></div>
+        </fieldset>
+      </form>
+    </section>
+
+    <section id="finish" class="page-card" aria-labelledby="finish-heading" hidden>
+      <h1 id="finish-heading">评定完成</h1>
+      <p class="finish-note">已完成全部 110 张照片的评定。请下载 Excel 结果文件并交给研究者。</p>
+      <div class="actions"><button id="download" class="button" type="button">下载 Excel</button></div>
+      <p id="download-error" class="error" role="alert" hidden>未能生成下载，请再试一次。</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Filenames in stimulus/target_110_images, sorted before shuffling.
+      const photos = [
+        "nsd_00785.png", "nsd_01276.png", "nsd_01580.png", "nsd_01813.png", "nsd_02907.png",
+        "nsd_03782.png", "nsd_04179.png", "nsd_04831.png", "nsd_05292.png", "nsd_05393.png",
+        "nsd_05618.png", "nsd_05908.png", "nsd_07253.png", "nsd_07314.png", "nsd_07318.png",
+        "nsd_08457.png", "nsd_09045.png", "nsd_09458.png", "nsd_09528.png", "nsd_09554.png",
+        "nsd_09702.png", "nsd_11575.png", "nsd_11812.png", "nsd_12314.png", "nsd_12715.png",
+        "nsd_13550.png", "nsd_13887.png", "nsd_15676.png", "nsd_16552.png", "nsd_16664.png",
+        "nsd_18737.png", "nsd_18869.png", "nsd_19294.png", "nsd_20292.png", "nsd_22114.png",
+        "nsd_22780.png", "nsd_22853.png", "nsd_23878.png", "nsd_25144.png", "nsd_25622.png",
+        "nsd_26451.png", "nsd_26800.png", "nsd_26801.png", "nsd_27477.png", "nsd_27515.png",
+        "nsd_28168.png", "nsd_29120.png", "nsd_31042.png", "nsd_32158.png", "nsd_32614.png",
+        "nsd_32720.png", "nsd_33499.png", "nsd_33526.png", "nsd_34180.png", "nsd_34216.png",
+        "nsd_34301.png", "nsd_35433.png", "nsd_35668.png", "nsd_36064.png", "nsd_38926.png",
+        "nsd_39068.png", "nsd_39628.png", "nsd_41123.png", "nsd_41158.png", "nsd_42339.png",
+        "nsd_43151.png", "nsd_43291.png", "nsd_43404.png", "nsd_44797.png", "nsd_46030.png",
+        "nsd_46084.png", "nsd_48396.png", "nsd_49645.png", "nsd_50692.png", "nsd_51003.png",
+        "nsd_51253.png", "nsd_51434.png", "nsd_51769.png", "nsd_52074.png", "nsd_52779.png",
+        "nsd_52835.png", "nsd_54481.png", "nsd_55065.png", "nsd_55645.png", "nsd_55818.png",
+        "nsd_55872.png", "nsd_56158.png", "nsd_56266.png", "nsd_59144.png", "nsd_59225.png",
+        "nsd_59510.png", "nsd_59575.png", "nsd_60484.png", "nsd_60988.png", "nsd_61959.png",
+        "nsd_62116.png", "nsd_62577.png", "nsd_63136.png", "nsd_65798.png", "nsd_66956.png",
+        "nsd_68282.png", "nsd_68285.png", "nsd_68638.png", "nsd_68999.png", "nsd_69374.png",
+        "nsd_70382.png", "nsd_70608.png", "nsd_71489.png", "nsd_72678.png", "nsd_72801.png",
+      ];
+      const localFile = location.protocol === "file:";
+      const bundledPhotoFolder = localFile ? "./stimulus/target_110_images/" : "./target_110_images/";
+      const seedModulus = 1_000_000_000;
+      const sessionKey = `scene-indoor-outdoor/v1/${location.pathname}`;
+      const get = (id) => document.getElementById(id);
+      const welcome = get("welcome");
+      const trial = get("trial");
+      const finish = get("finish");
+      const nameInput = get("participant-name");
+      const folderInput = get("photo-folder");
+      const startButton = get("start-button");
+      const ratingForm = get("rating-form");
+      const questionGroups = [...ratingForm.querySelectorAll("fieldset")];
+      const categories = new Set([...ratingForm.elements.category].map((input) => input.value));
+      const photoNames = new Set(photos);
+
+      let session = restoreSession();
+      let order = session ? shufflePhotos(session.seed) : [];
+      let bundledPhotosAvailable = false;
+      let selectedFiles;
+      let displayedPhoto;
+      let displayedUrl;
+      let acceptingRatings = false;
+
+      function validName(name) {
+        return typeof name === "string" && name.length > 0 && !/[^A-Za-z]/.test(name);
+      }
+
+      function validRating(category, confidence) {
+        return categories.has(category) && Number.isInteger(confidence) && confidence >= 1 && confidence <= 5;
+      }
+
+      function restoreSession() {
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(sessionKey));
+          if (saved && validName(saved.name) && Number.isInteger(saved.seed) && saved.seed >= 0 &&
+              saved.seed < seedModulus && Array.isArray(saved.ratings) && saved.ratings.length <= photos.length &&
+              saved.ratings.every((rating) => rating && validRating(rating.category, rating.confidence))) {
+            return saved;
+          }
+        } catch {
+          // Storage can be disabled for local files or by browser settings.
+        }
+        return null;
+      }
+
+      function saveSession() {
+        try {
+          sessionStorage.setItem(sessionKey, JSON.stringify(session));
+        } catch {
+          // The current page can still collect and export all ratings.
+        }
+      }
+
+      function shufflePhotos(seed) {
+        const shuffled = photos.slice();
+        let state = seed;
+        for (let index = shuffled.length - 1; index > 0; index--) {
+          // Mulberry32 supplies one reproducible uniform draw for each Fisher–Yates swap.
+          state = (state + 0x6d2b79f5) >>> 0;
+          let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+          mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+          const uniform = ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+          const swap = Math.floor(uniform * (index + 1));
+          [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+        }
+        return shuffled;
+      }
+
+      function show(page) {
+        for (const section of [welcome, trial, finish]) section.hidden = section !== page;
+        window.scrollTo(0, 0);
+      }
+
+      function updateWelcome() {
+        get("source-field").hidden = bundledPhotosAvailable || !localFile;
+        get("name-field").hidden = Boolean(session);
+        get("resume-note").hidden = !session;
+        get("resume-note").textContent = session ? `已完成 ${session.ratings.length} 张照片的评定。` : "";
+        startButton.disabled = !bundledPhotosAvailable && !selectedFiles;
+        startButton.textContent = session ? "继续评定" : "开始评定";
+      }
+
+      function checkBundledPhotos() {
+        const status = get("start-status");
+        const probe = new Image();
+        if (!localFile) {
+          status.textContent = "正在加载照片…";
+          status.hidden = false;
+          probe.onerror = () => {
+            status.classList.add("error");
+            status.textContent = "照片暂时无法加载，请刷新页面后重试。";
+          };
+        }
+        probe.onload = () => {
+          if (selectedFiles) return;
+          bundledPhotosAvailable = true;
+          status.hidden = true;
+          updateWelcome();
+          if (session && !welcome.hidden) showTrial();
+        };
+        probe.src = bundledPhotoFolder + photos[0];
+      }
+
+      folderInput.addEventListener("change", () => {
+        const files = new Map();
+        for (const file of folderInput.files) {
+          const directlyInFolder = file.webkitRelativePath.split("/").length === 2;
+          if (directlyInFolder && photoNames.has(file.name)) files.set(file.name, file);
+        }
+        const missing = photos.length - files.size;
+        selectedFiles = missing ? null : files;
+        const status = get("source-status");
+        status.textContent = missing
+          ? `这个文件夹缺少 ${missing} 张照片。请选择完整的 target_110_images 文件夹。`
+          : `已找到全部 ${photos.length} 张照片。`;
+        status.classList.toggle("error", Boolean(missing));
+        status.hidden = false;
+        updateWelcome();
+      });
+
+      nameInput.addEventListener("input", () => {
+        nameInput.removeAttribute("aria-invalid");
+        get("name-error").hidden = true;
+      });
+
+      get("start-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!bundledPhotosAvailable && !selectedFiles) return;
+        if (!session) {
+          const name = nameInput.value;
+          if (!validName(name)) {
+            nameInput.setAttribute("aria-invalid", "true");
+            get("name-error").hidden = false;
+            nameInput.focus();
+            return;
+          }
+          session = { name, seed: Date.now() % seedModulus, ratings: [] };
+          order = shufflePhotos(session.seed);
+          saveSession();
+        }
+        showTrial();
+      });
+
+      function enableRatings(enabled) {
+        acceptingRatings = enabled;
+        for (const group of questionGroups) group.disabled = !enabled;
+      }
+
+      function clearPhoto() {
+        displayedPhoto = null;
+        get("photo-slot").replaceChildren();
+        if (displayedUrl) URL.revokeObjectURL(displayedUrl);
+        displayedUrl = null;
+      }
+
+      function showTrial() {
+        const index = session.ratings.length;
+        show(trial);
+        get("counter").textContent = `第 ${index + 1} / ${photos.length} 张`;
+        get("progress").value = index;
+        ratingForm.reset();
+        enableRatings(false);
+        clearPhoto();
+        get("photo-message").hidden = false;
+        get("photo-recovery").hidden = true;
+        get("photo-status").textContent = "正在加载照片…";
+
+        const image = new Image(425, 425);
+        displayedPhoto = image;
+        image.alt = "待评定的场景照片";
+        image.draggable = false;
+        image.onload = () => {
+          if (displayedPhoto !== image) return;
+          get("photo-slot").replaceChildren(image);
+          get("photo-message").hidden = true;
+          enableRatings(true);
+        };
+        image.onerror = () => {
+          if (displayedPhoto !== image) return;
+          get("photo-status").textContent = "这张照片加载失败。";
+          get("photo-recovery").hidden = false;
+        };
+        if (selectedFiles) displayedUrl = URL.createObjectURL(selectedFiles.get(order[index]));
+        image.src = displayedUrl || bundledPhotoFolder + order[index];
+      }
+
+      get("retry-photo").addEventListener("click", showTrial);
+      get("choose-folder").addEventListener("click", () => {
+        clearPhoto();
+        bundledPhotosAvailable = false;
+        selectedFiles = null;
+        folderInput.value = "";
+        get("source-status").hidden = true;
+        updateWelcome();
+        show(welcome);
+        folderInput.focus();
+      });
+
+      ratingForm.addEventListener("submit", (event) => event.preventDefault());
+      ratingForm.addEventListener("change", () => {
+        if (!acceptingRatings) return;
+        const category = ratingForm.elements.category.value;
+        const confidence = Number(ratingForm.elements.confidence.value);
+        if (!validRating(category, confidence)) return;
+
+        enableRatings(false);
+        session.ratings.push({ category, confidence });
+        saveSession();
+        setTimeout(() => {
+          if (session.ratings.length === photos.length) showFinish();
+          else showTrial();
+        }, 160);
+      });
+
+      function showFinish() {
+        clearPhoto();
+        show(finish);
+        get("download").focus({ preventScroll: true });
+      }
+
+      get("download").addEventListener("click", () => {
+        const error = get("download-error");
+        error.hidden = true;
+        try {
+          const rows = session.ratings.map(({ category, confidence }, index) => [order[index], category, confidence]);
+          const link = document.createElement("a");
+          const url = URL.createObjectURL(makeWorkbook(rows, session.seed));
+          link.href = url;
+          link.download = `scene_indoor_outdoor_result_${session.name}.xlsx`;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        } catch (exception) {
+          console.error(exception);
+          error.hidden = false;
+        }
+      });
+
+      // A small OOXML workbook with a single sheet and a numeric confidence column.
+      function makeWorkbook(rows, seed) {
+        const spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
+        const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        const escapeText = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+        const textCell = (reference, value, style = 0) =>
+          `<c r="${reference}" s="${style}" t="inlineStr"><is><t>${escapeText(value)}</t></is></c>`;
+        const headers = ["图片名称", "粗分类选择", "粗分类信心程度"];
+        const headerRow = `<row r="1">${headers.map((value, index) => textCell("ABC"[index] + "1", value, 1)).join("")}</row>`;
+        const dataRows = rows.map(([photo, category, confidence], index) => {
+          const row = index + 2;
+          return `<row r="${row}">${textCell(`A${row}`, photo)}${textCell(`B${row}`, category)}<c r="C${row}"><v>${confidence}</v></c></row>`;
+        }).join("");
+
+        return makeZip({
+          "[Content_Types].xml": `${xml}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+            <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+            <Default Extension="xml" ContentType="application/xml"/>
+            <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+            <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+            <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+            <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+          </Types>`,
+          "_rels/.rels": `${xml}<Relationships xmlns="${packageRelationships}">
+            <Relationship Id="rId1" Type="${relationships}/officeDocument" Target="xl/workbook.xml"/>
+            <Relationship Id="rId2" Type="${packageRelationships}/metadata/core-properties" Target="docProps/core.xml"/>
+          </Relationships>`,
+          "docProps/core.xml": `${xml}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <dc:title>场景照片评定</dc:title><dc:description>random_seed=${String(seed).padStart(9, "0")}</dc:description>
+          </cp:coreProperties>`,
+          "xl/workbook.xml": `${xml}<workbook xmlns="${spreadsheet}" xmlns:r="${relationships}">
+            <bookViews><workbookView/></bookViews><sheets><sheet name="场景评定" sheetId="1" r:id="rId1"/></sheets>
+          </workbook>`,
+          "xl/_rels/workbook.xml.rels": `${xml}<Relationships xmlns="${packageRelationships}">
+            <Relationship Id="rId1" Type="${relationships}/worksheet" Target="worksheets/sheet1.xml"/>
+            <Relationship Id="rId2" Type="${relationships}/styles" Target="styles.xml"/>
+          </Relationships>`,
+          "xl/styles.xml": `${xml}<styleSheet xmlns="${spreadsheet}">
+            <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+            <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+            <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+            <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+            <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+            <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+          </styleSheet>`,
+          "xl/worksheets/sheet1.xml": `${xml}<worksheet xmlns="${spreadsheet}">
+            <dimension ref="A1:C${rows.length + 1}"/>
+            <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>
+            <selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>
+            <sheetFormatPr defaultRowHeight="17"/>
+            <cols><col min="1" max="1" width="22" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/>
+            <col min="3" max="3" width="21" customWidth="1"/></cols>
+            <sheetData>${headerRow}${dataRows}</sheetData>
+          </worksheet>`,
+        });
+      }
+
+      // Store the package parts in a ZIP without relying on a CDN or compression library.
+      function makeZip(files) {
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const directoryParts = [];
+        let offset = 0;
+        let directorySize = 0;
+
+        function header(size, signature) {
+          const bytes = new Uint8Array(size);
+          const view = new DataView(bytes.buffer);
+          const word = (position, value) => view.setUint16(position, value, true);
+          const integer = (position, value) => view.setUint32(position, value, true);
+          integer(0, signature);
+          return { bytes, word, integer };
+        }
+
+        function crc32(bytes) {
+          let crc = 0xffffffff;
+          for (const byte of bytes) {
+            crc ^= byte;
+            for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+          }
+          return (crc ^ 0xffffffff) >>> 0;
+        }
+
+        for (const [path, contents] of Object.entries(files)) {
+          const filename = encoder.encode(path);
+          const data = encoder.encode(contents);
+          const checksum = crc32(data);
+
+          const local = header(30, 0x04034b50);
+          local.word(4, 20);
+          local.word(12, 0x21);
+          local.integer(14, checksum);
+          local.integer(18, data.length);
+          local.integer(22, data.length);
+          local.word(26, filename.length);
+          localParts.push(local.bytes, filename, data);
+
+          const central = header(46, 0x02014b50);
+          central.word(4, 20);
+          central.word(6, 20);
+          central.word(14, 0x21);
+          central.integer(16, checksum);
+          central.integer(20, data.length);
+          central.integer(24, data.length);
+          central.word(28, filename.length);
+          central.integer(42, offset);
+          directoryParts.push(central.bytes, filename);
+
+          offset += local.bytes.length + filename.length + data.length;
+          directorySize += central.bytes.length + filename.length;
+        }
+
+        const footer = header(22, 0x06054b50);
+        const count = Object.keys(files).length;
+        footer.word(8, count);
+        footer.word(10, count);
+        footer.integer(12, directorySize);
+        footer.integer(16, offset);
+
+        return new Blob([...localParts, ...directoryParts, footer.bytes], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+      }
+
+      get("choose-folder").hidden = !localFile;
+      if (session && session.ratings.length === photos.length) {
+        showFinish();
+      } else {
+        updateWelcome();
+        checkBundledPhotos();
+      }
+    })();
+  </script>
+</body>
+</html>
