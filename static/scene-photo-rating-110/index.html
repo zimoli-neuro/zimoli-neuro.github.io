@@ -90,8 +90,9 @@
     .button.secondary:hover { background: var(--selected); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-    .trial-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .trial-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .trial-header h1 { font-size: 1.2rem; }
+    .trial-header .button { min-height: 36px; padding: 5px 10px; font-size: 0.9rem; }
     .counter { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     .progress {
       display: block;
@@ -138,7 +139,7 @@
     fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
     fieldset + fieldset { margin-top: 13px; }
     legend { margin-bottom: 7px; padding: 0; font-weight: 650; }
-    .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .choices.confidence { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .choice { position: relative; }
     .choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -157,6 +158,10 @@
     .choice input:disabled:not(:checked) + span { color: #5d6670; background: #f6f7f8; cursor: default; }
     .scale-endpoints { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; color: var(--muted); font-size: 0.85rem; }
     .finish-note { margin: 10px 0 19px; }
+    #unknown-actions { margin: 13px 0 0; }
+    dialog { width: min(26rem, calc(100% - 32px)); padding: 22px; border: 1px solid var(--border); border-radius: 12px; color: inherit; }
+    dialog::backdrop { background: rgb(25 32 41 / 45%); }
+    dialog h2 { margin: 0; font-size: 1.2rem; }
 
     @media (max-width: 460px) {
       main { padding: 12px; }
@@ -180,8 +185,9 @@
           <div><dt>自然室外</dt><dd>以森林、山地、水域等自然环境为主的室外场所。</dd></div>
           <div><dt>城市室外</dt><dd>以街道、建筑或其他人工设施为主的室外场所。</dd></div>
         </dl>
-        <p>请选择你认为最符合的一类，再评价对这项判断的把握。<strong>1 分表示非常不确定，5 分表示非常确定。</strong>两项都选好后，页面会自动显示下一张照片。</p>
-        <p>完成后，请下载 Excel 结果文件并交给研究者。</p>
+        <p>如果你倾向于某一类，请选择该类，再评价自己的把握。<strong>1 分表示非常不确定，5 分表示非常确定。</strong>选好分数后，页面会自动进入下一张。</p>
+        <p>如果照片里的线索不足以让你倾向于任何一类，请选「无法判断」，再点击确认，进入下一张。</p>
+        <p>完成后，请下载 Excel 结果文件并交给研究者。你也可以随时点击「提前结束」，下载已完成的部分。</p>
       </div>
 
       <form id="start-form" class="form-area" novalidate>
@@ -199,8 +205,10 @@
           <p id="name-error" class="error" role="alert" hidden>请输入姓名拼音，只能使用英文字母。</p>
         </div>
         <p id="resume-note" class="hint" hidden></p>
-        <p id="start-status" class="hint" role="status" hidden></p>
-        <div class="actions"><button id="start-button" class="button" type="submit" disabled>开始评定</button></div>
+        <div class="actions">
+          <button id="start-button" class="button" type="submit" disabled>开始评定</button>
+          <button id="stop-resume" class="button secondary" type="button" hidden>提前结束</button>
+        </div>
       </form>
       <noscript><p class="error">请在浏览器中启用 JavaScript 后打开此文件。</p></noscript>
     </section>
@@ -208,7 +216,10 @@
     <section id="trial" aria-labelledby="trial-heading" hidden>
       <div class="trial-header">
         <h1 id="trial-heading">场景照片评定</h1>
-        <span class="counter" id="counter" aria-live="polite"></span>
+        <div class="actions">
+          <span class="counter" id="counter" aria-live="polite"></span>
+          <button id="stop-early" class="button secondary" type="button">提前结束</button>
+        </div>
       </div>
       <progress class="progress" id="progress" value="0" max="110" aria-label="完成进度"></progress>
       <div class="photo-frame">
@@ -231,9 +242,10 @@
             <label class="choice"><input type="radio" name="category" value="室内"><span>室内</span></label>
             <label class="choice"><input type="radio" name="category" value="自然室外"><span>自然室外</span></label>
             <label class="choice"><input type="radio" name="category" value="城市室外"><span>城市室外</span></label>
+            <label class="choice"><input type="radio" name="category" value="无法判断"><span>无法判断</span></label>
           </div>
         </fieldset>
-        <fieldset disabled>
+        <fieldset id="confidence-field" disabled>
           <legend>分类确信程度</legend>
           <div class="choices confidence">
             <label class="choice"><input type="radio" name="confidence" value="1" aria-label="1，非常不确定"><span>1</span></label>
@@ -244,15 +256,26 @@
           </div>
           <div class="scale-endpoints" aria-hidden="true"><span>非常不确定</span><span>非常确定</span></div>
         </fieldset>
+        <div id="unknown-actions" hidden>
+          <button class="button" id="confirm-unknown" type="button" disabled>确认无法判断，进入下一张</button>
+        </div>
       </form>
     </section>
 
     <section id="finish" class="page-card" aria-labelledby="finish-heading" hidden>
       <h1 id="finish-heading">评定完成</h1>
-      <p class="finish-note">已完成全部 110 张照片的评定。请下载 Excel 结果文件并交给研究者。</p>
+      <p id="finish-note" class="finish-note"></p>
       <div class="actions"><button id="download" class="button" type="button">下载 Excel</button></div>
       <p id="download-error" class="error" role="alert" hidden>未能生成下载，请再试一次。</p>
     </section>
+    <dialog id="stop-dialog" aria-labelledby="stop-title" aria-describedby="stop-count">
+      <h2 id="stop-title">提前结束评定？</h2>
+      <p id="stop-count"></p>
+      <div class="actions">
+        <button id="continue-rating" class="button secondary" type="button" autofocus>继续评定</button>
+        <button id="confirm-stop" class="button" type="button">结束并下载</button>
+      </div>
+    </dialog>
   </main>
 
   <script>
@@ -296,6 +319,8 @@
       const folderInput = get("photo-folder");
       const startButton = get("start-button");
       const ratingForm = get("rating-form");
+      const stopDialog = get("stop-dialog");
+      const unknownCategory = "无法判断";
       const questionGroups = [...ratingForm.querySelectorAll("fieldset")];
       const categories = new Set([...ratingForm.elements.category].map((input) => input.value));
       const photoNames = new Set(photos);
@@ -304,8 +329,10 @@
       let order = session ? shufflePhotos(session.seed) : [];
       let bundledPhotosAvailable = false;
       let selectedFiles;
-      let displayedPhoto;
-      let displayedUrl;
+      const lookahead = 5;
+      const backgroundLoadLimit = 2;
+      const photoCache = new Map();
+      let activePhotoIndex = -1;
       let acceptingRatings = false;
 
       function validName(name) {
@@ -313,6 +340,7 @@
       }
 
       function validRating(category, confidence) {
+        if (category === unknownCategory) return confidence === null;
         return categories.has(category) && Number.isInteger(confidence) && confidence >= 1 && confidence <= 5;
       }
 
@@ -359,6 +387,7 @@
       }
 
       function updateWelcome() {
+        get("stop-resume").hidden = !session;
         get("source-field").hidden = bundledPhotosAvailable || !localFile;
         get("name-field").hidden = Boolean(session);
         get("resume-note").hidden = !session;
@@ -368,20 +397,16 @@
       }
 
       function checkBundledPhotos() {
-        const status = get("start-status");
-        const probe = new Image();
         if (!localFile) {
-          status.textContent = "正在加载照片…";
-          status.hidden = false;
-          probe.onerror = () => {
-            status.classList.add("error");
-            status.textContent = "照片暂时无法加载，请刷新页面后重试。";
-          };
+          bundledPhotosAvailable = true;
+          updateWelcome();
+          if (session) showTrial();
+          return;
         }
+        const probe = new Image();
         probe.onload = () => {
           if (selectedFiles) return;
           bundledPhotosAvailable = true;
-          status.hidden = true;
           updateWelcome();
           if (session && !welcome.hidden) showTrial();
         };
@@ -433,11 +458,65 @@
         for (const group of questionGroups) group.disabled = !enabled;
       }
 
+      function discardPhoto(index) {
+        const entry = photoCache.get(index);
+        photoCache.delete(index);
+        entry.image.onload = null;
+        entry.image.onerror = null;
+        if (entry.state === "loading") entry.image.removeAttribute("src");
+        if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl);
+      }
+
       function clearPhoto() {
-        displayedPhoto = null;
+        activePhotoIndex = -1;
         get("photo-slot").replaceChildren();
-        if (displayedUrl) URL.revokeObjectURL(displayedUrl);
-        displayedUrl = null;
+        for (const index of photoCache.keys()) discardPhoto(index);
+      }
+
+      function displayReadyPhoto(image) {
+        get("photo-slot").replaceChildren(image);
+        get("photo-message").hidden = true;
+        enableRatings(true);
+      }
+
+      function startPhotoLoad(index) {
+        const image = new Image(425, 425);
+        image.alt = "待评定的场景照片";
+        image.draggable = false;
+        image.fetchPriority = index === activePhotoIndex ? "high" : "low";
+        const objectUrl = selectedFiles ? URL.createObjectURL(selectedFiles.get(order[index])) : null;
+        const entry = { image, objectUrl, state: "loading" };
+        photoCache.set(index, entry);
+        image.onload = () => {
+          if (photoCache.get(index) !== entry) return;
+          entry.state = "ready";
+          if (index === activePhotoIndex) displayReadyPhoto(image);
+          preloadUpcomingPhotos();
+        };
+        image.onerror = () => {
+          if (photoCache.get(index) !== entry) return;
+          entry.state = "failed";
+          if (index === activePhotoIndex) {
+            get("photo-status").textContent = "这张照片加载失败。";
+            get("photo-recovery").hidden = false;
+          }
+          preloadUpcomingPhotos();
+        };
+        image.src = objectUrl || bundledPhotoFolder + order[index];
+      }
+
+      function preloadUpcomingPhotos() {
+        if (photoCache.get(activePhotoIndex)?.state !== "ready") return;
+        let freeSlots = backgroundLoadLimit;
+        for (const entry of photoCache.values()) {
+          if (entry.state === "loading") freeSlots--;
+        }
+        const end = Math.min(activePhotoIndex + lookahead + 1, order.length);
+        for (let index = activePhotoIndex + 1; index < end && freeSlots > 0; index++) {
+          if (photoCache.has(index)) continue;
+          startPhotoLoad(index);
+          freeSlots--;
+        }
       }
 
       function showTrial() {
@@ -447,28 +526,26 @@
         get("progress").value = index;
         ratingForm.reset();
         enableRatings(false);
-        clearPhoto();
+        activePhotoIndex = index;
+        get("photo-slot").replaceChildren();
+        for (const cachedIndex of photoCache.keys()) {
+          if (cachedIndex < index) discardPhoto(cachedIndex);
+        }
         get("photo-message").hidden = false;
         get("photo-recovery").hidden = true;
         get("photo-status").textContent = "正在加载照片…";
 
-        const image = new Image(425, 425);
-        displayedPhoto = image;
-        image.alt = "待评定的场景照片";
-        image.draggable = false;
-        image.onload = () => {
-          if (displayedPhoto !== image) return;
-          get("photo-slot").replaceChildren(image);
-          get("photo-message").hidden = true;
-          enableRatings(true);
-        };
-        image.onerror = () => {
-          if (displayedPhoto !== image) return;
-          get("photo-status").textContent = "这张照片加载失败。";
-          get("photo-recovery").hidden = false;
-        };
-        if (selectedFiles) displayedUrl = URL.createObjectURL(selectedFiles.get(order[index]));
-        image.src = displayedUrl || bundledPhotoFolder + order[index];
+        const entry = photoCache.get(index);
+        if (!entry || entry.state === "failed") {
+          if (entry) discardPhoto(index);
+          startPhotoLoad(index);
+        } else {
+          entry.image.fetchPriority = "high";
+          if (entry.state === "ready") {
+            displayReadyPhoto(entry.image);
+            preloadUpcomingPhotos();
+          }
+        }
       }
 
       get("retry-photo").addEventListener("click", showTrial);
@@ -483,29 +560,78 @@
         folderInput.focus();
       });
 
+      function showUnknownConfirmation(visible) {
+        get("confidence-field").hidden = visible;
+        get("unknown-actions").hidden = !visible;
+        get("confirm-unknown").disabled = !visible;
+      }
+
+      ratingForm.addEventListener("reset", () => showUnknownConfirmation(false));
       ratingForm.addEventListener("submit", (event) => event.preventDefault());
       ratingForm.addEventListener("change", () => {
-        if (!acceptingRatings) return;
+        if (!acceptingRatings || stopDialog.open) return;
         const category = ratingForm.elements.category.value;
-        const confidence = Number(ratingForm.elements.confidence.value);
-        if (!validRating(category, confidence)) return;
+        const unknown = category === unknownCategory;
+        showUnknownConfirmation(unknown);
+        if (unknown) {
+          for (const input of ratingForm.elements.confidence) input.checked = false;
+          return;
+        }
+        recordRating(category, Number(ratingForm.elements.confidence.value));
+      });
 
+      get("confirm-unknown").addEventListener("click", () => {
+        if (ratingForm.elements.category.value === unknownCategory) recordRating(unknownCategory, null);
+      });
+
+      function recordRating(category, confidence) {
+        if (!acceptingRatings || stopDialog.open || session.endedEarly || !validRating(category, confidence)) return;
         enableRatings(false);
+        get("confirm-unknown").disabled = true;
         session.ratings.push({ category, confidence });
         saveSession();
         setTimeout(() => {
+          if (session.endedEarly) return;
           if (session.ratings.length === photos.length) showFinish();
           else showTrial();
         }, 160);
+      }
+
+      function requestStop() {
+        if (!session || session.ratings.length === photos.length || stopDialog.open) return;
+        const count = session.ratings.length;
+        get("stop-count").textContent = count
+          ? `已完成 ${count} / ${photos.length} 张照片。现在结束将导出这 ${count} 张的结果。`
+          : "已完成 0 张照片。现在结束将下载仅含表头的结果表。";
+        stopDialog.showModal();
+      }
+
+      get("stop-early").addEventListener("click", requestStop);
+      get("stop-resume").addEventListener("click", requestStop);
+      get("continue-rating").addEventListener("click", () => stopDialog.close());
+      get("confirm-stop").addEventListener("click", () => {
+        if (!stopDialog.open) return;
+        stopDialog.close();
+        session.endedEarly = true;
+        saveSession();
+        showFinish();
+        downloadResults();
       });
 
       function showFinish() {
+        enableRatings(false);
         clearPhoto();
+        get("finish-heading").textContent = session.endedEarly ? "评定已提前结束" : "评定完成";
+        get("finish-note").textContent = session.endedEarly
+          ? `本次已完成 ${session.ratings.length} / ${photos.length} 张照片。请将下载的 Excel 文件交给研究者，需要时可再次下载。`
+          : `已完成全部 ${photos.length} 张照片的评定。请下载 Excel 结果文件并交给研究者。`;
         show(finish);
         get("download").focus({ preventScroll: true });
       }
 
-      get("download").addEventListener("click", () => {
+      get("download").addEventListener("click", downloadResults);
+
+      function downloadResults() {
         const error = get("download-error");
         error.hidden = true;
         try {
@@ -522,7 +648,7 @@
           console.error(exception);
           error.hidden = false;
         }
-      });
+      }
 
       // A small OOXML workbook with a single sheet and a numeric confidence column.
       function makeWorkbook(rows, seed) {
@@ -537,8 +663,16 @@
         const headerRow = `<row r="1">${headers.map((value, index) => textCell("ABC"[index] + "1", value, 1)).join("")}</row>`;
         const dataRows = rows.map(([photo, category, confidence], index) => {
           const row = index + 2;
-          return `<row r="${row}">${textCell(`A${row}`, photo)}${textCell(`B${row}`, category)}<c r="C${row}"><v>${confidence}</v></c></row>`;
+          const confidenceCell = confidence === null ? "" : `<c r="C${row}"><v>${confidence}</v></c>`;
+          return `<row r="${row}">${textCell(`A${row}`, photo)}${textCell(`B${row}`, category)}${confidenceCell}</row>`;
         }).join("");
+
+        const description = [
+          `random_seed=${String(seed).padStart(9, "0")}`,
+          `completion_status=${rows.length === photos.length ? "complete" : "partial"}`,
+          `completed_count=${rows.length}`,
+          `total_count=${photos.length}`,
+        ].join("\n");
 
         return makeZip({
           "[Content_Types].xml": `${xml}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -554,7 +688,7 @@
             <Relationship Id="rId2" Type="${packageRelationships}/metadata/core-properties" Target="docProps/core.xml"/>
           </Relationships>`,
           "docProps/core.xml": `${xml}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
-            <dc:title>场景照片评定</dc:title><dc:description>random_seed=${String(seed).padStart(9, "0")}</dc:description>
+            <dc:title>场景照片评定</dc:title><dc:description>${description}</dc:description>
           </cp:coreProperties>`,
           "xl/workbook.xml": `${xml}<workbook xmlns="${spreadsheet}" xmlns:r="${relationships}">
             <bookViews><workbookView/></bookViews><sheets><sheet name="场景评定" sheetId="1" r:id="rId1"/></sheets>
@@ -651,7 +785,7 @@
       }
 
       get("choose-folder").hidden = !localFile;
-      if (session && session.ratings.length === photos.length) {
+      if (session && (session.endedEarly || session.ratings.length === photos.length)) {
         showFinish();
       } else {
         updateWelcome();
