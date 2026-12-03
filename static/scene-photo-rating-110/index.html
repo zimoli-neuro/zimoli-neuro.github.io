@@ -138,10 +138,8 @@
       background: var(--surface);
     }
     fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
-    fieldset + fieldset { margin-top: 13px; }
     legend { margin-bottom: 7px; padding: 0; font-weight: 650; }
     .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .choices.confidence { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .choice { position: relative; }
     .choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
     .choice span {
@@ -157,9 +155,8 @@
     .choice:hover input:not(:disabled) + span { border-color: var(--blue); }
     .choice input:checked + span { color: #163e62; border-color: var(--blue); background: var(--selected); font-weight: 650; }
     .choice input:disabled:not(:checked) + span { color: #5d6670; background: #f6f7f8; cursor: default; }
-    .scale-endpoints { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; color: var(--muted); font-size: 0.85rem; }
     .finish-note { margin: 10px 0 19px; }
-    #unknown-actions { margin: 13px 0 0; }
+    #next-photo { margin-top: 10px; }
     dialog { width: min(26rem, calc(100% - 32px)); padding: 22px; border: 1px solid var(--border); border-radius: 12px; color: inherit; }
     dialog::backdrop { background: rgb(25 32 41 / 45%); }
     dialog h2 { margin: 0; font-size: 1.2rem; }
@@ -184,10 +181,11 @@
         <dl class="categories">
           <div><dt>室内</dt><dd>房间或其他建筑物内部。</dd></div>
           <div><dt>室外</dt><dd>建筑物外部的场所，包括街道、公园、山地、水域等。</dd></div>
+          <div><dt>无法判断</dt><dd>照片中的线索不足以判断是室内还是室外。</dd></div>
         </dl>
-        <p>如果你倾向于某一类，请选择该类，再评价自己的把握。<strong>1 分表示非常不确定，5 分表示非常确定。</strong>选好分数后，页面会自动进入下一张。</p>
-        <p>如果照片里的线索不足以让你倾向于任何一类，请选「无法判断」，再点击确认，进入下一张。</p>
-        <p>完成后，请下载 Excel 结果文件并交给研究者。你也可以随时点击「提前结束」，下载已完成的部分。</p>
+        <p>请点击一个选项，或使用键盘上的数字键（包括小键盘）作答。<strong>7 代表「室内」，8 代表「室外」，9 代表「无法判断」。</strong></p>
+        <p>选好后，点击「下一张图片」或按空格键提交答案，进入下一张。提交前可以更改选择。最后一张提交后，本部分即完成。</p>
+        <p>完成后，请下载 Excel 结果文件并交给研究者。你也可以随时点击「提前结束」，下载已提交的答案。</p>
       </div>
 
       <form id="start-form" class="form-area" novalidate>
@@ -248,28 +246,16 @@
       </div>
 
       <form id="rating-form" class="rating-card">
-        <fieldset disabled>
+        <fieldset id="category-field" aria-describedby="rating-shortcuts" disabled>
           <legend>这张照片是在室内还是室外拍摄的？</legend>
           <div class="choices">
-            <label class="choice"><input type="radio" name="category" value="室内"><span>室内</span></label>
-            <label class="choice"><input type="radio" name="category" value="室外"><span>室外</span></label>
-            <label class="choice"><input type="radio" name="category" value="无法判断"><span>无法判断</span></label>
+            <label class="choice"><input type="radio" name="category" value="室内" aria-keyshortcuts="7"><span>室内</span></label>
+            <label class="choice"><input type="radio" name="category" value="室外" aria-keyshortcuts="8"><span>室外</span></label>
+            <label class="choice"><input type="radio" name="category" value="无法判断" aria-keyshortcuts="9"><span>无法判断</span></label>
           </div>
         </fieldset>
-        <fieldset id="confidence-field" disabled>
-          <legend>分类确信程度</legend>
-          <div class="choices confidence">
-            <label class="choice"><input type="radio" name="confidence" value="1" aria-label="1，非常不确定"><span>1</span></label>
-            <label class="choice"><input type="radio" name="confidence" value="2"><span>2</span></label>
-            <label class="choice"><input type="radio" name="confidence" value="3"><span>3</span></label>
-            <label class="choice"><input type="radio" name="confidence" value="4"><span>4</span></label>
-            <label class="choice"><input type="radio" name="confidence" value="5" aria-label="5，非常确定"><span>5</span></label>
-          </div>
-          <div class="scale-endpoints" aria-hidden="true"><span>非常不确定</span><span>非常确定</span></div>
-        </fieldset>
-        <div id="unknown-actions" hidden>
-          <button class="button" id="confirm-unknown" type="button" disabled>确认无法判断，进入下一张</button>
-        </div>
+        <p class="hint" id="rating-shortcuts">可用数字小键盘或键盘上排的数字键作答。按 7 选「室内」，8 选「室外」，9 选「无法判断」。选好后，点击下方按钮或按空格键提交。</p>
+        <button class="button" id="next-photo" type="button" aria-keyshortcuts="Space" disabled>下一张图片</button>
       </form>
     </section>
 
@@ -498,9 +484,10 @@
       const startButton = get("start-button");
       const ratingForm = get("rating-form");
       const stopDialog = get("stop-dialog");
-      const unknownCategory = "无法判断";
-      const questionGroups = [...ratingForm.querySelectorAll("fieldset")];
-      const categories = new Set([...ratingForm.elements.category].map((input) => input.value));
+      const categoryField = get("category-field");
+      const nextButton = get("next-photo");
+      const categoryInputs = [...ratingForm.elements.category];
+      const categories = new Set(categoryInputs.map((input) => input.value));
       const photoNames = new Set(parts.flat());
 
       let session = restoreSession();
@@ -511,7 +498,6 @@
       const backgroundLoadLimit = 2;
       const photoCache = new Map();
       let activePhotoIndex = -1;
-      let acceptingRatings = false;
 
       function validName(name) {
         return typeof name === "string" && name.length > 0 && !/[^A-Za-z]/.test(name);
@@ -525,9 +511,12 @@
         return session && (session.endedEarly || session.ratings.length === order.length);
       }
 
-      function validRating(category, confidence) {
-        if (category === unknownCategory) return confidence === null;
-        return categories.has(category) && Number.isInteger(confidence) && confidence >= 1 && confidence <= 5;
+      function validSavedRating(rating) {
+        if (!rating || !categories.has(rating.category)) return false;
+        if (rating.confidence === undefined) return true;
+        // Sessions started with the previous form may include confidence scores.
+        if (rating.category === "无法判断") return rating.confidence === null;
+        return Number.isInteger(rating.confidence) && rating.confidence >= 1 && rating.confidence <= 5;
       }
 
       function restoreSession() {
@@ -535,7 +524,7 @@
           const saved = JSON.parse(sessionStorage.getItem(sessionKey));
           if (saved && validName(saved.name) && validPart(saved.part) && Number.isInteger(saved.seed) && saved.seed >= 0 &&
               saved.seed < seedModulus && Array.isArray(saved.ratings) && saved.ratings.length <= parts[saved.part - 1].length &&
-              saved.ratings.every((rating) => rating && validRating(rating.category, rating.confidence))) {
+              saved.ratings.every(validSavedRating)) {
             return saved;
           }
         } catch {
@@ -654,9 +643,13 @@
         showTrial();
       });
 
+      function updateNextButton() {
+        nextButton.disabled = categoryField.disabled || !categories.has(ratingForm.elements.category.value);
+      }
+
       function enableRatings(enabled) {
-        acceptingRatings = enabled;
-        for (const group of questionGroups) group.disabled = !enabled;
+        categoryField.disabled = !enabled;
+        updateNextButton();
       }
 
       function discardPhoto(index) {
@@ -725,7 +718,7 @@
         show(trial);
         get("counter").textContent = `第 ${session.part} 部分 · 第 ${index + 1} / ${order.length} 张`;
         get("progress").value = index;
-        get("confirm-unknown").textContent = index + 1 === order.length ? "确认无法判断，完成本部分" : "确认无法判断，进入下一张";
+        nextButton.textContent = index + 1 === order.length ? "完成本部分" : "下一张图片";
         ratingForm.reset();
         enableRatings(false);
         activePhotoIndex = index;
@@ -762,43 +755,39 @@
         folderInput.focus();
       });
 
-      function showUnknownConfirmation(visible) {
-        get("confidence-field").hidden = visible;
-        get("unknown-actions").hidden = !visible;
-        get("confirm-unknown").disabled = !visible;
-      }
-
-      ratingForm.addEventListener("reset", () => showUnknownConfirmation(false));
       ratingForm.addEventListener("submit", (event) => event.preventDefault());
-      ratingForm.addEventListener("change", () => {
-        if (!acceptingRatings || stopDialog.open) return;
+      ratingForm.addEventListener("change", updateNextButton);
+      nextButton.addEventListener("click", submitRating);
+
+      function submitRating() {
         const category = ratingForm.elements.category.value;
-        const unknown = category === unknownCategory;
-        showUnknownConfirmation(unknown);
-        if (unknown) {
-          for (const input of ratingForm.elements.confidence) input.checked = false;
-          return;
-        }
-        recordRating(category, Number(ratingForm.elements.confidence.value));
-      });
-
-      get("confirm-unknown").addEventListener("click", () => {
-        if (ratingForm.elements.category.value === unknownCategory) recordRating(unknownCategory, null);
-      });
-
-      function recordRating(category, confidence) {
-        if (!acceptingRatings || stopDialog.open || session.endedEarly || !validRating(category, confidence)) return;
+        if (trial.hidden || stopDialog.open || categoryField.disabled || !categories.has(category)) return;
         enableRatings(false);
-        get("confirm-unknown").disabled = true;
-        session.ratings.push({ category, confidence });
+        session.ratings.push({ category });
         saveSession();
-        const ratedSession = session;
-        setTimeout(() => {
-          if (session !== ratedSession || session.endedEarly) return;
-          if (session.ratings.length === order.length) showFinish();
-          else showTrial();
-        }, 160);
+        if (session.ratings.length === order.length) showFinish();
+        else showTrial();
       }
+
+      document.addEventListener("keydown", (event) => {
+        if (trial.hidden || stopDialog.open || event.isComposing ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+        const isSpace = event.key === " " || event.code === "Space";
+        const digit = /^Numpad[789]$/.test(event.code) ? event.code.slice(-1) : event.key;
+        const choice = categoryInputs.find((input) => input.getAttribute("aria-keyshortcuts") === digit);
+        if (!isSpace && !choice) return;
+
+        // Suppress native radio activation and scrolling, including repeated Space events.
+        event.preventDefault();
+        if (event.repeat || categoryField.disabled) return;
+        if (isSpace) {
+          submitRating();
+        } else {
+          choice.checked = true;
+          updateNextButton();
+        }
+      });
 
       function requestStop() {
         if (!session || finishedPart() || stopDialog.open) return;
@@ -867,7 +856,7 @@
         }
       }
 
-      // A small OOXML workbook with a single sheet and a numeric confidence column.
+      // Keep any confidence scores already collected by a previous version.
       function makeWorkbook(rows, seed, part) {
         const spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -876,11 +865,13 @@
         const escapeText = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
         const textCell = (reference, value, style = 0) =>
           `<c r="${reference}" s="${style}" t="inlineStr"><is><t>${escapeText(value)}</t></is></c>`;
-        const headers = ["图片名称", "粗分类选择", "粗分类信心程度"];
+        const hasLegacyConfidence = rows.some((row) => row[2] !== undefined);
+        const headers = ["图片名称", "粗分类选择"];
+        if (hasLegacyConfidence) headers.push("粗分类信心程度");
         const headerRow = `<row r="1">${headers.map((value, index) => textCell("ABC"[index] + "1", value, 1)).join("")}</row>`;
         const dataRows = rows.map(([photo, category, confidence], index) => {
           const row = index + 2;
-          const confidenceCell = confidence === null ? "" : `<c r="C${row}"><v>${confidence}</v></c>`;
+          const confidenceCell = Number.isInteger(confidence) ? `<c r="C${row}"><v>${confidence}</v></c>` : "";
           return `<row r="${row}">${textCell(`A${row}`, photo)}${textCell(`B${row}`, category)}${confidenceCell}</row>`;
         }).join("");
 
@@ -924,12 +915,12 @@
             <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
           </styleSheet>`,
           "xl/worksheets/sheet1.xml": `${xml}<worksheet xmlns="${spreadsheet}">
-            <dimension ref="A1:C${rows.length + 1}"/>
+            <dimension ref="A1:${hasLegacyConfidence ? "C" : "B"}${rows.length + 1}"/>
             <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>
             <selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>
             <sheetFormatPr defaultRowHeight="17"/>
             <cols><col min="1" max="1" width="22" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/>
-            <col min="3" max="3" width="21" customWidth="1"/></cols>
+            ${hasLegacyConfidence ? '<col min="3" max="3" width="21" customWidth="1"/>' : ""}</cols>
             <sheetData>${headerRow}${dataRows}</sheetData>
           </worksheet>`,
         });
