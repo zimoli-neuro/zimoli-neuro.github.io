@@ -25,8 +25,8 @@
     main { width: min(100%, 760px); margin: 0 auto; padding: 18px 22px; }
     h1 { margin: 0; font-size: clamp(1.5rem, 3.4vw, 2.05rem); line-height: 1.3; }
     p { line-height: 1.65; }
-    button, input { font: inherit; }
-    button:focus-visible, input:focus-visible, .choice input:focus-visible + span {
+    button, input, select { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, .choice input:focus-visible + span {
       outline: 3px solid #3974a4;
       outline-offset: 3px;
     }
@@ -139,7 +139,7 @@
     fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
     fieldset + fieldset { margin-top: 13px; }
     legend { margin-bottom: 7px; padding: 0; font-weight: 650; }
-    .choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .choices.confidence { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .choice { position: relative; }
     .choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -179,11 +179,10 @@
 
       <!-- 指导语草稿。修改指导语时可直接编辑这一段。 -->
       <div class="instructions">
-        <p>本任务共有 <strong>110 张照片</strong>。请根据照片中可见的环境线索，判断每张照片最可能是在什么环境中拍摄的。</p>
+        <p>本任务共有 1,056 张照片，分为四部分，<strong>每部分 264 张</strong>。请选择本次要评定的部分，根据照片中可见的环境线索判断拍摄地点。</p>
         <dl class="categories">
           <div><dt>室内</dt><dd>房间或其他建筑物内部。</dd></div>
-          <div><dt>自然室外</dt><dd>以森林、山地、水域等自然环境为主的室外场所。</dd></div>
-          <div><dt>城市室外</dt><dd>以街道、建筑或其他人工设施为主的室外场所。</dd></div>
+          <div><dt>室外</dt><dd>建筑物外部的场所，包括街道、公园、山地、水域等。</dd></div>
         </dl>
         <p>如果你倾向于某一类，请选择该类，再评价自己的把握。<strong>1 分表示非常不确定，5 分表示非常确定。</strong>选好分数后，页面会自动进入下一张。</p>
         <p>如果照片里的线索不足以让你倾向于任何一类，请选「无法判断」，再点击确认，进入下一张。</p>
@@ -194,7 +193,7 @@
         <div id="source-field" hidden>
           <label class="field-label" for="photo-folder">照片文件夹</label>
           <input class="file-input" id="photo-folder" type="file" webkitdirectory multiple aria-describedby="source-hint source-status">
-          <p id="source-hint" class="hint">选择本机的 target_110_images 文件夹。照片会在本机读取。</p>
+          <p id="source-hint" class="hint">选择本机的 target_1056_all8_margin_0.085 文件夹。照片会在本机读取。</p>
           <p id="source-status" class="hint" role="status" hidden></p>
         </div>
         <div id="name-field">
@@ -204,10 +203,22 @@
           <p id="name-hint" class="hint">仅输入英文字母 A–Z 或 a–z，姓和名连写。</p>
           <p id="name-error" class="error" role="alert" hidden>请输入姓名拼音，只能使用英文字母。</p>
         </div>
+        <div id="part-field">
+          <label class="field-label" for="part-select">本次评定的部分</label>
+          <select class="name-input" id="part-select" required aria-describedby="part-error">
+            <option value="" selected>请选择</option>
+            <option value="1">第 1 部分</option>
+            <option value="2">第 2 部分</option>
+            <option value="3">第 3 部分</option>
+            <option value="4">第 4 部分</option>
+          </select>
+          <p id="part-error" class="error" role="alert" hidden>请选择第 1 至第 4 部分中的一项。</p>
+        </div>
         <p id="resume-note" class="hint" hidden></p>
         <div class="actions">
           <button id="start-button" class="button" type="submit" disabled>开始评定</button>
           <button id="stop-resume" class="button secondary" type="button" hidden>提前结束</button>
+          <button id="previous-results" class="button secondary" type="button" hidden>返回上一份结果</button>
         </div>
       </form>
       <noscript><p class="error">请在浏览器中启用 JavaScript 后打开此文件。</p></noscript>
@@ -221,7 +232,7 @@
           <button id="stop-early" class="button secondary" type="button">提前结束</button>
         </div>
       </div>
-      <progress class="progress" id="progress" value="0" max="110" aria-label="完成进度"></progress>
+      <progress class="progress" id="progress" value="0" max="264" aria-label="本部分完成进度"></progress>
       <div class="photo-frame">
         <div class="photo">
           <div id="photo-slot"></div>
@@ -237,11 +248,10 @@
 
       <form id="rating-form" class="rating-card">
         <fieldset disabled>
-          <legend>这张照片是在室内、自然室外还是城市室外拍摄的？</legend>
+          <legend>这张照片是在室内还是室外拍摄的？</legend>
           <div class="choices">
             <label class="choice"><input type="radio" name="category" value="室内"><span>室内</span></label>
-            <label class="choice"><input type="radio" name="category" value="自然室外"><span>自然室外</span></label>
-            <label class="choice"><input type="radio" name="category" value="城市室外"><span>城市室外</span></label>
+            <label class="choice"><input type="radio" name="category" value="室外"><span>室外</span></label>
             <label class="choice"><input type="radio" name="category" value="无法判断"><span>无法判断</span></label>
           </div>
         </fieldset>
@@ -265,7 +275,10 @@
     <section id="finish" class="page-card" aria-labelledby="finish-heading" hidden>
       <h1 id="finish-heading">评定完成</h1>
       <p id="finish-note" class="finish-note"></p>
-      <div class="actions"><button id="download" class="button" type="button">下载 Excel</button></div>
+      <div class="actions">
+        <button id="download" class="button" type="button">下载 Excel</button>
+        <button id="choose-part" class="button secondary" type="button">选择其他部分</button>
+      </div>
       <p id="download-error" class="error" role="alert" hidden>未能生成下载，请再试一次。</p>
     </section>
     <dialog id="stop-dialog" aria-labelledby="stop-title" aria-describedby="stop-count">
@@ -282,40 +295,204 @@
     (() => {
       "use strict";
 
-      // Filenames in stimulus/target_110_images, sorted before shuffling.
-      const photos = [
-        "nsd_00785.png", "nsd_01276.png", "nsd_01580.png", "nsd_01813.png", "nsd_02907.png",
-        "nsd_03782.png", "nsd_04179.png", "nsd_04831.png", "nsd_05292.png", "nsd_05393.png",
-        "nsd_05618.png", "nsd_05908.png", "nsd_07253.png", "nsd_07314.png", "nsd_07318.png",
-        "nsd_08457.png", "nsd_09045.png", "nsd_09458.png", "nsd_09528.png", "nsd_09554.png",
-        "nsd_09702.png", "nsd_11575.png", "nsd_11812.png", "nsd_12314.png", "nsd_12715.png",
-        "nsd_13550.png", "nsd_13887.png", "nsd_15676.png", "nsd_16552.png", "nsd_16664.png",
-        "nsd_18737.png", "nsd_18869.png", "nsd_19294.png", "nsd_20292.png", "nsd_22114.png",
-        "nsd_22780.png", "nsd_22853.png", "nsd_23878.png", "nsd_25144.png", "nsd_25622.png",
-        "nsd_26451.png", "nsd_26800.png", "nsd_26801.png", "nsd_27477.png", "nsd_27515.png",
-        "nsd_28168.png", "nsd_29120.png", "nsd_31042.png", "nsd_32158.png", "nsd_32614.png",
-        "nsd_32720.png", "nsd_33499.png", "nsd_33526.png", "nsd_34180.png", "nsd_34216.png",
-        "nsd_34301.png", "nsd_35433.png", "nsd_35668.png", "nsd_36064.png", "nsd_38926.png",
-        "nsd_39068.png", "nsd_39628.png", "nsd_41123.png", "nsd_41158.png", "nsd_42339.png",
-        "nsd_43151.png", "nsd_43291.png", "nsd_43404.png", "nsd_44797.png", "nsd_46030.png",
-        "nsd_46084.png", "nsd_48396.png", "nsd_49645.png", "nsd_50692.png", "nsd_51003.png",
-        "nsd_51253.png", "nsd_51434.png", "nsd_51769.png", "nsd_52074.png", "nsd_52779.png",
-        "nsd_52835.png", "nsd_54481.png", "nsd_55065.png", "nsd_55645.png", "nsd_55818.png",
-        "nsd_55872.png", "nsd_56158.png", "nsd_56266.png", "nsd_59144.png", "nsd_59225.png",
-        "nsd_59510.png", "nsd_59575.png", "nsd_60484.png", "nsd_60988.png", "nsd_61959.png",
-        "nsd_62116.png", "nsd_62577.png", "nsd_63136.png", "nsd_65798.png", "nsd_66956.png",
-        "nsd_68282.png", "nsd_68285.png", "nsd_68638.png", "nsd_68999.png", "nsd_69374.png",
-        "nsd_70382.png", "nsd_70608.png", "nsd_71489.png", "nsd_72678.png", "nsd_72801.png",
+      // Fixed part membership. The sorted source filenames were shuffled once
+      // with Python random.Random(1056), split into four groups, and sorted within each group.
+      const parts = [
+        [
+          "nsd_00039.png", "nsd_00592.png", "nsd_00677.png", "nsd_01043.png", "nsd_01276.png", "nsd_01516.png",
+          "nsd_01535.png", "nsd_01852.png", "nsd_02042.png", "nsd_02226.png", "nsd_02284.png", "nsd_02524.png",
+          "nsd_02907.png", "nsd_03047.png", "nsd_03369.png", "nsd_03590.png", "nsd_04132.png", "nsd_04134.png",
+          "nsd_04165.png", "nsd_04997.png", "nsd_05380.png", "nsd_05781.png", "nsd_05874.png", "nsd_05908.png",
+          "nsd_06216.png", "nsd_07163.png", "nsd_07204.png", "nsd_07547.png", "nsd_07582.png", "nsd_07728.png",
+          "nsd_07730.png", "nsd_07736.png", "nsd_07855.png", "nsd_08520.png", "nsd_08779.png", "nsd_09363.png",
+          "nsd_09458.png", "nsd_09528.png", "nsd_09531.png", "nsd_09554.png", "nsd_09589.png", "nsd_09590.png",
+          "nsd_10924.png", "nsd_10934.png", "nsd_11152.png", "nsd_11575.png", "nsd_11864.png", "nsd_12367.png",
+          "nsd_12519.png", "nsd_12536.png", "nsd_12921.png", "nsd_13266.png", "nsd_13338.png", "nsd_13379.png",
+          "nsd_13402.png", "nsd_13462.png", "nsd_13884.png", "nsd_14195.png", "nsd_14247.png", "nsd_14875.png",
+          "nsd_15611.png", "nsd_15676.png", "nsd_15972.png", "nsd_16428.png", "nsd_16552.png", "nsd_16625.png",
+          "nsd_16928.png", "nsd_16969.png", "nsd_17044.png", "nsd_17185.png", "nsd_17448.png", "nsd_17758.png",
+          "nsd_18294.png", "nsd_18598.png", "nsd_19066.png", "nsd_19683.png", "nsd_19702.png", "nsd_19715.png",
+          "nsd_19732.png", "nsd_19742.png", "nsd_20186.png", "nsd_20292.png", "nsd_20894.png", "nsd_21546.png",
+          "nsd_21737.png", "nsd_21954.png", "nsd_22244.png", "nsd_22862.png", "nsd_23361.png", "nsd_23710.png",
+          "nsd_23891.png", "nsd_23936.png", "nsd_24025.png", "nsd_24027.png", "nsd_24095.png", "nsd_24696.png",
+          "nsd_24787.png", "nsd_24999.png", "nsd_25180.png", "nsd_25515.png", "nsd_25769.png", "nsd_25924.png",
+          "nsd_26144.png", "nsd_26182.png", "nsd_26276.png", "nsd_26350.png", "nsd_27865.png", "nsd_28369.png",
+          "nsd_28432.png", "nsd_28602.png", "nsd_29120.png", "nsd_29221.png", "nsd_29588.png", "nsd_29601.png",
+          "nsd_29751.png", "nsd_31009.png", "nsd_31119.png", "nsd_31573.png", "nsd_31743.png", "nsd_32062.png",
+          "nsd_32583.png", "nsd_32630.png", "nsd_32698.png", "nsd_32720.png", "nsd_32845.png", "nsd_32858.png",
+          "nsd_34229.png", "nsd_34390.png", "nsd_34569.png", "nsd_34612.png", "nsd_34833.png", "nsd_35433.png",
+          "nsd_36084.png", "nsd_36115.png", "nsd_36781.png", "nsd_37718.png", "nsd_37748.png", "nsd_37868.png",
+          "nsd_38111.png", "nsd_38581.png", "nsd_39929.png", "nsd_40385.png", "nsd_40726.png", "nsd_40991.png",
+          "nsd_41240.png", "nsd_41476.png", "nsd_42113.png", "nsd_42339.png", "nsd_42379.png", "nsd_42531.png",
+          "nsd_42559.png", "nsd_43404.png", "nsd_43569.png", "nsd_43809.png", "nsd_44064.png", "nsd_44347.png",
+          "nsd_44454.png", "nsd_44512.png", "nsd_44595.png", "nsd_44783.png", "nsd_45099.png", "nsd_45136.png",
+          "nsd_45180.png", "nsd_45384.png", "nsd_45416.png", "nsd_45722.png", "nsd_45773.png", "nsd_45850.png",
+          "nsd_46084.png", "nsd_46343.png", "nsd_46609.png", "nsd_46659.png", "nsd_47203.png", "nsd_47408.png",
+          "nsd_47677.png", "nsd_47719.png", "nsd_48263.png", "nsd_48883.png", "nsd_48958.png", "nsd_49003.png",
+          "nsd_49009.png", "nsd_49807.png", "nsd_49966.png", "nsd_50008.png", "nsd_50129.png", "nsd_50901.png",
+          "nsd_51571.png", "nsd_51769.png", "nsd_51930.png", "nsd_52255.png", "nsd_52393.png", "nsd_52802.png",
+          "nsd_52835.png", "nsd_52903.png", "nsd_53037.png", "nsd_53415.png", "nsd_53550.png", "nsd_53639.png",
+          "nsd_54022.png", "nsd_54152.png", "nsd_54300.png", "nsd_54592.png", "nsd_54963.png", "nsd_55053.png",
+          "nsd_55122.png", "nsd_55329.png", "nsd_55359.png", "nsd_55818.png", "nsd_56810.png", "nsd_57003.png",
+          "nsd_57244.png", "nsd_57596.png", "nsd_58306.png", "nsd_58605.png", "nsd_58776.png", "nsd_58965.png",
+          "nsd_59267.png", "nsd_59326.png", "nsd_60103.png", "nsd_60160.png", "nsd_60298.png", "nsd_60484.png",
+          "nsd_60576.png", "nsd_61475.png", "nsd_62094.png", "nsd_62224.png", "nsd_62559.png", "nsd_63171.png",
+          "nsd_63437.png", "nsd_63487.png", "nsd_63932.png", "nsd_64460.png", "nsd_64665.png", "nsd_65007.png",
+          "nsd_65054.png", "nsd_65286.png", "nsd_65455.png", "nsd_65798.png", "nsd_65827.png", "nsd_66149.png",
+          "nsd_66313.png", "nsd_66379.png", "nsd_66956.png", "nsd_67602.png", "nsd_68026.png", "nsd_68044.png",
+          "nsd_68285.png", "nsd_68290.png", "nsd_69363.png", "nsd_69389.png", "nsd_69480.png", "nsd_69657.png",
+          "nsd_69921.png", "nsd_70080.png", "nsd_70367.png", "nsd_70668.png", "nsd_70938.png", "nsd_71601.png",
+          "nsd_71703.png", "nsd_71833.png", "nsd_72174.png", "nsd_72221.png", "nsd_72577.png", "nsd_72818.png",
+        ],
+        [
+          "nsd_00252.png", "nsd_00410.png", "nsd_00596.png", "nsd_00663.png", "nsd_00938.png", "nsd_01580.png",
+          "nsd_01952.png", "nsd_02161.png", "nsd_02461.png", "nsd_02929.png", "nsd_03592.png", "nsd_03738.png",
+          "nsd_03782.png", "nsd_03792.png", "nsd_04105.png", "nsd_04415.png", "nsd_04801.png", "nsd_05023.png",
+          "nsd_05292.png", "nsd_05365.png", "nsd_05579.png", "nsd_05627.png", "nsd_05799.png", "nsd_06831.png",
+          "nsd_06834.png", "nsd_06880.png", "nsd_07631.png", "nsd_07818.png", "nsd_08012.png", "nsd_08274.png",
+          "nsd_08457.png", "nsd_08695.png", "nsd_08749.png", "nsd_09359.png", "nsd_09470.png", "nsd_09569.png",
+          "nsd_09571.png", "nsd_09702.png", "nsd_09767.png", "nsd_09889.png", "nsd_10020.png", "nsd_10663.png",
+          "nsd_10767.png", "nsd_10807.png", "nsd_11313.png", "nsd_11405.png", "nsd_11792.png", "nsd_11928.png",
+          "nsd_12055.png", "nsd_12312.png", "nsd_12354.png", "nsd_12523.png", "nsd_12650.png", "nsd_12715.png",
+          "nsd_13317.png", "nsd_13550.png", "nsd_13714.png", "nsd_14489.png", "nsd_14599.png", "nsd_14603.png",
+          "nsd_14608.png", "nsd_15066.png", "nsd_15072.png", "nsd_15628.png", "nsd_15633.png", "nsd_15996.png",
+          "nsd_16532.png", "nsd_16664.png", "nsd_16744.png", "nsd_17084.png", "nsd_17730.png", "nsd_18550.png",
+          "nsd_18861.png", "nsd_19226.png", "nsd_19286.png", "nsd_19345.png", "nsd_19716.png", "nsd_21035.png",
+          "nsd_21248.png", "nsd_21464.png", "nsd_21768.png", "nsd_21831.png", "nsd_22137.png", "nsd_22305.png",
+          "nsd_22895.png", "nsd_23416.png", "nsd_23675.png", "nsd_23713.png", "nsd_23889.png", "nsd_24318.png",
+          "nsd_24446.png", "nsd_24943.png", "nsd_25364.png", "nsd_25540.png", "nsd_25622.png", "nsd_26015.png",
+          "nsd_27286.png", "nsd_27742.png", "nsd_28079.png", "nsd_28166.png", "nsd_28168.png", "nsd_28172.png",
+          "nsd_29152.png", "nsd_29572.png", "nsd_29748.png", "nsd_29788.png", "nsd_30803.png", "nsd_30943.png",
+          "nsd_31042.png", "nsd_31718.png", "nsd_32158.png", "nsd_32287.png", "nsd_32699.png", "nsd_33082.png",
+          "nsd_33202.png", "nsd_33287.png", "nsd_33679.png", "nsd_33737.png", "nsd_34216.png", "nsd_34301.png",
+          "nsd_34375.png", "nsd_34575.png", "nsd_34642.png", "nsd_34790.png", "nsd_34941.png", "nsd_34945.png",
+          "nsd_34981.png", "nsd_35230.png", "nsd_35444.png", "nsd_35668.png", "nsd_35693.png", "nsd_35712.png",
+          "nsd_36064.png", "nsd_36153.png", "nsd_36294.png", "nsd_36525.png", "nsd_36675.png", "nsd_36991.png",
+          "nsd_37002.png", "nsd_37127.png", "nsd_37598.png", "nsd_37599.png", "nsd_38238.png", "nsd_38487.png",
+          "nsd_38775.png", "nsd_39081.png", "nsd_39467.png", "nsd_39689.png", "nsd_40487.png", "nsd_40586.png",
+          "nsd_40846.png", "nsd_41722.png", "nsd_42674.png", "nsd_42684.png", "nsd_42729.png", "nsd_42953.png",
+          "nsd_43129.png", "nsd_43151.png", "nsd_43532.png", "nsd_43987.png", "nsd_43993.png", "nsd_44212.png",
+          "nsd_44543.png", "nsd_44810.png", "nsd_44898.png", "nsd_45247.png", "nsd_45325.png", "nsd_45736.png",
+          "nsd_46763.png", "nsd_47462.png", "nsd_47491.png", "nsd_47991.png", "nsd_48303.png", "nsd_48710.png",
+          "nsd_48804.png", "nsd_48873.png", "nsd_49234.png", "nsd_49267.png", "nsd_49978.png", "nsd_50042.png",
+          "nsd_50044.png", "nsd_50078.png", "nsd_50366.png", "nsd_50457.png", "nsd_50872.png", "nsd_51062.png",
+          "nsd_51253.png", "nsd_51603.png", "nsd_51711.png", "nsd_51884.png", "nsd_52074.png", "nsd_52464.png",
+          "nsd_52779.png", "nsd_52978.png", "nsd_53076.png", "nsd_53403.png", "nsd_53748.png", "nsd_54054.png",
+          "nsd_54109.png", "nsd_54184.png", "nsd_54252.png", "nsd_54272.png", "nsd_54481.png", "nsd_54513.png",
+          "nsd_54749.png", "nsd_54912.png", "nsd_55024.png", "nsd_55086.png", "nsd_55140.png", "nsd_55652.png",
+          "nsd_55684.png", "nsd_55871.png", "nsd_55904.png", "nsd_56627.png", "nsd_57089.png", "nsd_57387.png",
+          "nsd_57803.png", "nsd_57979.png", "nsd_58284.png", "nsd_58397.png", "nsd_58755.png", "nsd_58775.png",
+          "nsd_59014.png", "nsd_59144.png", "nsd_59225.png", "nsd_59575.png", "nsd_59850.png", "nsd_59997.png",
+          "nsd_60214.png", "nsd_60510.png", "nsd_60861.png", "nsd_61019.png", "nsd_61793.png", "nsd_62101.png",
+          "nsd_62112.png", "nsd_62586.png", "nsd_62599.png", "nsd_62844.png", "nsd_63017.png", "nsd_63033.png",
+          "nsd_63739.png", "nsd_63873.png", "nsd_65713.png", "nsd_66599.png", "nsd_66997.png", "nsd_67001.png",
+          "nsd_67086.png", "nsd_67130.png", "nsd_68493.png", "nsd_69374.png", "nsd_69558.png", "nsd_69637.png",
+          "nsd_69901.png", "nsd_70588.png", "nsd_70608.png", "nsd_70678.png", "nsd_70728.png", "nsd_70968.png",
+          "nsd_71825.png", "nsd_71863.png", "nsd_72111.png", "nsd_72195.png", "nsd_72498.png", "nsd_72801.png",
+        ],
+        [
+          "nsd_00587.png", "nsd_01218.png", "nsd_01431.png", "nsd_01734.png", "nsd_01813.png", "nsd_02898.png",
+          "nsd_03075.png", "nsd_03161.png", "nsd_03325.png", "nsd_03338.png", "nsd_03360.png", "nsd_03579.png",
+          "nsd_03657.png", "nsd_03915.png", "nsd_04831.png", "nsd_04878.png", "nsd_04909.png", "nsd_05354.png",
+          "nsd_05393.png", "nsd_05680.png", "nsd_05757.png", "nsd_05858.png", "nsd_05951.png", "nsd_06211.png",
+          "nsd_06327.png", "nsd_06892.png", "nsd_07173.png", "nsd_07253.png", "nsd_07318.png", "nsd_07660.png",
+          "nsd_08035.png", "nsd_08305.png", "nsd_08450.png", "nsd_08792.png", "nsd_08887.png", "nsd_09578.png",
+          "nsd_09945.png", "nsd_09953.png", "nsd_10353.png", "nsd_12233.png", "nsd_12555.png", "nsd_13268.png",
+          "nsd_13483.png", "nsd_13575.png", "nsd_13697.png", "nsd_13887.png", "nsd_13960.png", "nsd_14063.png",
+          "nsd_14125.png", "nsd_14457.png", "nsd_14716.png", "nsd_14831.png", "nsd_15034.png", "nsd_15047.png",
+          "nsd_15242.png", "nsd_15795.png", "nsd_16467.png", "nsd_16714.png", "nsd_16740.png", "nsd_17265.png",
+          "nsd_17571.png", "nsd_17662.png", "nsd_17679.png", "nsd_17793.png", "nsd_18031.png", "nsd_18160.png",
+          "nsd_18302.png", "nsd_18530.png", "nsd_18737.png", "nsd_19091.png", "nsd_19137.png", "nsd_20160.png",
+          "nsd_21136.png", "nsd_21760.png", "nsd_22114.png", "nsd_22218.png", "nsd_22582.png", "nsd_22780.png",
+          "nsd_22834.png", "nsd_23064.png", "nsd_23188.png", "nsd_23306.png", "nsd_23460.png", "nsd_24077.png",
+          "nsd_24098.png", "nsd_24109.png", "nsd_24956.png", "nsd_25246.png", "nsd_25872.png", "nsd_26187.png",
+          "nsd_26359.png", "nsd_26801.png", "nsd_27001.png", "nsd_27042.png", "nsd_27102.png", "nsd_27113.png",
+          "nsd_27477.png", "nsd_27990.png", "nsd_28068.png", "nsd_28157.png", "nsd_29030.png", "nsd_29693.png",
+          "nsd_29897.png", "nsd_30098.png", "nsd_30655.png", "nsd_31129.png", "nsd_31740.png", "nsd_32035.png",
+          "nsd_32195.png", "nsd_32455.png", "nsd_32731.png", "nsd_33526.png", "nsd_33791.png", "nsd_34113.png",
+          "nsd_34180.png", "nsd_34309.png", "nsd_34866.png", "nsd_35285.png", "nsd_35407.png", "nsd_35988.png",
+          "nsd_36167.png", "nsd_36482.png", "nsd_36706.png", "nsd_37043.png", "nsd_37293.png", "nsd_37316.png",
+          "nsd_37370.png", "nsd_38222.png", "nsd_38351.png", "nsd_38475.png", "nsd_38743.png", "nsd_38745.png",
+          "nsd_38926.png", "nsd_39249.png", "nsd_39337.png", "nsd_39369.png", "nsd_39555.png", "nsd_39628.png",
+          "nsd_40303.png", "nsd_40426.png", "nsd_40604.png", "nsd_40888.png", "nsd_41208.png", "nsd_41677.png",
+          "nsd_41682.png", "nsd_42325.png", "nsd_42941.png", "nsd_43148.png", "nsd_43241.png", "nsd_43291.png",
+          "nsd_43725.png", "nsd_44267.png", "nsd_44275.png", "nsd_44627.png", "nsd_44683.png", "nsd_44714.png",
+          "nsd_45952.png", "nsd_46030.png", "nsd_46311.png", "nsd_46626.png", "nsd_46731.png", "nsd_46739.png",
+          "nsd_46920.png", "nsd_47074.png", "nsd_47097.png", "nsd_47342.png", "nsd_47391.png", "nsd_47419.png",
+          "nsd_47480.png", "nsd_47907.png", "nsd_48155.png", "nsd_48396.png", "nsd_48777.png", "nsd_48898.png",
+          "nsd_49343.png", "nsd_49510.png", "nsd_49623.png", "nsd_49645.png", "nsd_49926.png", "nsd_50256.png",
+          "nsd_50472.png", "nsd_50779.png", "nsd_51270.png", "nsd_51318.png", "nsd_51399.png", "nsd_51422.png",
+          "nsd_51434.png", "nsd_51500.png", "nsd_52194.png", "nsd_52234.png", "nsd_52610.png", "nsd_52679.png",
+          "nsd_52809.png", "nsd_52852.png", "nsd_52921.png", "nsd_53064.png", "nsd_55065.png", "nsd_55124.png",
+          "nsd_55278.png", "nsd_55645.png", "nsd_55872.png", "nsd_56158.png", "nsd_56169.png", "nsd_56187.png",
+          "nsd_56255.png", "nsd_56411.png", "nsd_56723.png", "nsd_56923.png", "nsd_57306.png", "nsd_57772.png",
+          "nsd_58257.png", "nsd_58882.png", "nsd_58938.png", "nsd_58974.png", "nsd_58985.png", "nsd_60019.png",
+          "nsd_60476.png", "nsd_60594.png", "nsd_60599.png", "nsd_60779.png", "nsd_60988.png", "nsd_61066.png",
+          "nsd_61460.png", "nsd_61529.png", "nsd_61594.png", "nsd_61700.png", "nsd_61816.png", "nsd_61959.png",
+          "nsd_62090.png", "nsd_62116.png", "nsd_62420.png", "nsd_62577.png", "nsd_62652.png", "nsd_63047.png",
+          "nsd_63192.png", "nsd_63749.png", "nsd_63951.png", "nsd_64165.png", "nsd_64303.png", "nsd_66974.png",
+          "nsd_67009.png", "nsd_67168.png", "nsd_67537.png", "nsd_67609.png", "nsd_67694.png", "nsd_67703.png",
+          "nsd_67862.png", "nsd_67975.png", "nsd_68002.png", "nsd_68120.png", "nsd_68268.png", "nsd_68293.png",
+          "nsd_68512.png", "nsd_68638.png", "nsd_68982.png", "nsd_69099.png", "nsd_69689.png", "nsd_70315.png",
+          "nsd_70442.png", "nsd_70454.png", "nsd_70846.png", "nsd_71196.png", "nsd_71572.png", "nsd_72931.png",
+        ],
+        [
+          "nsd_00785.png", "nsd_00970.png", "nsd_01323.png", "nsd_01408.png", "nsd_01905.png", "nsd_01922.png",
+          "nsd_02169.png", "nsd_02373.png", "nsd_02441.png", "nsd_02504.png", "nsd_02576.png", "nsd_02737.png",
+          "nsd_03009.png", "nsd_03033.png", "nsd_03220.png", "nsd_03242.png", "nsd_03248.png", "nsd_03319.png",
+          "nsd_03398.png", "nsd_03829.png", "nsd_04179.png", "nsd_04213.png", "nsd_04633.png", "nsd_04819.png",
+          "nsd_05136.png", "nsd_05618.png", "nsd_06356.png", "nsd_06397.png", "nsd_06413.png", "nsd_06644.png",
+          "nsd_07078.png", "nsd_07314.png", "nsd_07749.png", "nsd_08196.png", "nsd_09045.png", "nsd_09251.png",
+          "nsd_09416.png", "nsd_09566.png", "nsd_09795.png", "nsd_10498.png", "nsd_10616.png", "nsd_11097.png",
+          "nsd_11285.png", "nsd_11812.png", "nsd_11831.png", "nsd_12131.png", "nsd_12283.png", "nsd_12314.png",
+          "nsd_12328.png", "nsd_12363.png", "nsd_12552.png", "nsd_13210.png", "nsd_13303.png", "nsd_13830.png",
+          "nsd_13866.png", "nsd_14274.png", "nsd_14283.png", "nsd_14776.png", "nsd_14982.png", "nsd_15000.png",
+          "nsd_15054.png", "nsd_15093.png", "nsd_15512.png", "nsd_16156.png", "nsd_16224.png", "nsd_16641.png",
+          "nsd_16642.png", "nsd_17368.png", "nsd_17900.png", "nsd_18008.png", "nsd_18380.png", "nsd_18401.png",
+          "nsd_18533.png", "nsd_18700.png", "nsd_18869.png", "nsd_19294.png", "nsd_19389.png", "nsd_19516.png",
+          "nsd_19782.png", "nsd_20123.png", "nsd_20348.png", "nsd_20444.png", "nsd_20458.png", "nsd_20519.png",
+          "nsd_20521.png", "nsd_21311.png", "nsd_21533.png", "nsd_21663.png", "nsd_21902.png", "nsd_22455.png",
+          "nsd_22790.png", "nsd_22853.png", "nsd_22982.png", "nsd_23615.png", "nsd_23878.png", "nsd_23933.png",
+          "nsd_24050.png", "nsd_25113.png", "nsd_25144.png", "nsd_25284.png", "nsd_25529.png", "nsd_25566.png",
+          "nsd_25589.png", "nsd_25800.png", "nsd_25836.png", "nsd_26683.png", "nsd_26800.png", "nsd_26989.png",
+          "nsd_26991.png", "nsd_27515.png", "nsd_28621.png", "nsd_28759.png", "nsd_29205.png", "nsd_30811.png",
+          "nsd_30859.png", "nsd_31110.png", "nsd_31201.png", "nsd_31224.png", "nsd_31483.png", "nsd_31965.png",
+          "nsd_32614.png", "nsd_32942.png", "nsd_32977.png", "nsd_33499.png", "nsd_33688.png", "nsd_33889.png",
+          "nsd_34393.png", "nsd_34540.png", "nsd_34553.png", "nsd_34689.png", "nsd_34760.png", "nsd_34823.png",
+          "nsd_34908.png", "nsd_35035.png", "nsd_35154.png", "nsd_36380.png", "nsd_36416.png", "nsd_36713.png",
+          "nsd_36939.png", "nsd_36978.png", "nsd_38904.png", "nsd_38934.png", "nsd_39068.png", "nsd_39334.png",
+          "nsd_39541.png", "nsd_40246.png", "nsd_40944.png", "nsd_41115.png", "nsd_41123.png", "nsd_41131.png",
+          "nsd_41158.png", "nsd_41727.png", "nsd_41994.png", "nsd_42084.png", "nsd_42557.png", "nsd_43524.png",
+          "nsd_44797.png", "nsd_44824.png", "nsd_45162.png", "nsd_45166.png", "nsd_45338.png", "nsd_45696.png",
+          "nsd_45755.png", "nsd_45963.png", "nsd_46031.png", "nsd_46706.png", "nsd_46734.png", "nsd_47347.png",
+          "nsd_47678.png", "nsd_47959.png", "nsd_48094.png", "nsd_48550.png", "nsd_48841.png", "nsd_49026.png",
+          "nsd_49183.png", "nsd_49259.png", "nsd_49800.png", "nsd_50599.png", "nsd_50692.png", "nsd_51003.png",
+          "nsd_51043.png", "nsd_51577.png", "nsd_51729.png", "nsd_52355.png", "nsd_52395.png", "nsd_52554.png",
+          "nsd_53214.png", "nsd_53426.png", "nsd_53783.png", "nsd_54172.png", "nsd_54225.png", "nsd_54323.png",
+          "nsd_54549.png", "nsd_54622.png", "nsd_54630.png", "nsd_54902.png", "nsd_55601.png", "nsd_55707.png",
+          "nsd_56266.png", "nsd_56299.png", "nsd_56320.png", "nsd_56377.png", "nsd_56500.png", "nsd_56752.png",
+          "nsd_56811.png", "nsd_57291.png", "nsd_57292.png", "nsd_57628.png", "nsd_57758.png", "nsd_58018.png",
+          "nsd_58087.png", "nsd_58214.png", "nsd_58544.png", "nsd_59024.png", "nsd_59510.png", "nsd_59767.png",
+          "nsd_60415.png", "nsd_60580.png", "nsd_60683.png", "nsd_60746.png", "nsd_61172.png", "nsd_61324.png",
+          "nsd_61674.png", "nsd_61693.png", "nsd_61890.png", "nsd_62166.png", "nsd_62624.png", "nsd_63136.png",
+          "nsd_63796.png", "nsd_63997.png", "nsd_64069.png", "nsd_64478.png", "nsd_64867.png", "nsd_64888.png",
+          "nsd_64928.png", "nsd_65640.png", "nsd_65924.png", "nsd_66388.png", "nsd_66426.png", "nsd_66926.png",
+          "nsd_67475.png", "nsd_67758.png", "nsd_67768.png", "nsd_68040.png", "nsd_68056.png", "nsd_68282.png",
+          "nsd_68655.png", "nsd_68855.png", "nsd_68903.png", "nsd_68999.png", "nsd_69259.png", "nsd_69714.png",
+          "nsd_69872.png", "nsd_70382.png", "nsd_70383.png", "nsd_71227.png", "nsd_71489.png", "nsd_71526.png",
+          "nsd_72194.png", "nsd_72339.png", "nsd_72493.png", "nsd_72678.png", "nsd_72715.png", "nsd_72717.png",
+        ],
       ];
       const localFile = location.protocol === "file:";
-      const bundledPhotoFolder = localFile ? "./stimulus/target_110_images/" : "./target_110_images/";
+      const bundledPhotoFolder = "./target_1056_all8_margin_0.085/";
       const seedModulus = 1_000_000_000;
-      const sessionKey = `scene-indoor-outdoor/v1/${location.pathname}`;
+      const sessionKey = `scene-indoor-outdoor/1056-v1/${location.pathname}`;
       const get = (id) => document.getElementById(id);
       const welcome = get("welcome");
       const trial = get("trial");
       const finish = get("finish");
       const nameInput = get("participant-name");
+      const partSelect = get("part-select");
       const folderInput = get("photo-folder");
       const startButton = get("start-button");
       const ratingForm = get("rating-form");
@@ -323,10 +500,10 @@
       const unknownCategory = "无法判断";
       const questionGroups = [...ratingForm.querySelectorAll("fieldset")];
       const categories = new Set([...ratingForm.elements.category].map((input) => input.value));
-      const photoNames = new Set(photos);
+      const photoNames = new Set(parts.flat());
 
       let session = restoreSession();
-      let order = session ? shufflePhotos(session.seed) : [];
+      let order = session ? shufflePhotos(session.part, session.seed) : [];
       let bundledPhotosAvailable = false;
       let selectedFiles;
       const lookahead = 5;
@@ -339,6 +516,14 @@
         return typeof name === "string" && name.length > 0 && !/[^A-Za-z]/.test(name);
       }
 
+      function validPart(part) {
+        return Number.isInteger(part) && part >= 1 && part <= parts.length;
+      }
+
+      function finishedPart() {
+        return session && (session.endedEarly || session.ratings.length === order.length);
+      }
+
       function validRating(category, confidence) {
         if (category === unknownCategory) return confidence === null;
         return categories.has(category) && Number.isInteger(confidence) && confidence >= 1 && confidence <= 5;
@@ -347,8 +532,8 @@
       function restoreSession() {
         try {
           const saved = JSON.parse(sessionStorage.getItem(sessionKey));
-          if (saved && validName(saved.name) && Number.isInteger(saved.seed) && saved.seed >= 0 &&
-              saved.seed < seedModulus && Array.isArray(saved.ratings) && saved.ratings.length <= photos.length &&
+          if (saved && validName(saved.name) && validPart(saved.part) && Number.isInteger(saved.seed) && saved.seed >= 0 &&
+              saved.seed < seedModulus && Array.isArray(saved.ratings) && saved.ratings.length <= parts[saved.part - 1].length &&
               saved.ratings.every((rating) => rating && validRating(rating.category, rating.confidence))) {
             return saved;
           }
@@ -366,8 +551,8 @@
         }
       }
 
-      function shufflePhotos(seed) {
-        const shuffled = photos.slice();
+      function shufflePhotos(part, seed) {
+        const shuffled = parts[part - 1].slice();
         let state = seed;
         for (let index = shuffled.length - 1; index > 0; index--) {
           // Mulberry32 supplies one reproducible uniform draw for each Fisher–Yates swap.
@@ -387,20 +572,23 @@
       }
 
       function updateWelcome() {
-        get("stop-resume").hidden = !session;
+        const resuming = session && !finishedPart();
+        get("stop-resume").hidden = !resuming;
+        get("previous-results").hidden = !finishedPart();
         get("source-field").hidden = bundledPhotosAvailable || !localFile;
-        get("name-field").hidden = Boolean(session);
-        get("resume-note").hidden = !session;
-        get("resume-note").textContent = session ? `已完成 ${session.ratings.length} 张照片的评定。` : "";
+        get("name-field").hidden = Boolean(resuming);
+        get("part-field").hidden = Boolean(resuming);
+        get("resume-note").hidden = !resuming;
+        get("resume-note").textContent = resuming ? `第 ${session.part} 部分已完成 ${session.ratings.length} / ${order.length} 张。` : "";
         startButton.disabled = !bundledPhotosAvailable && !selectedFiles;
-        startButton.textContent = session ? "继续评定" : "开始评定";
+        startButton.textContent = resuming ? "继续评定" : "开始评定";
       }
 
       function checkBundledPhotos() {
         if (!localFile) {
           bundledPhotosAvailable = true;
           updateWelcome();
-          if (session) showTrial();
+          if (session && !finishedPart() && !welcome.hidden) showTrial();
           return;
         }
         const probe = new Image();
@@ -408,9 +596,9 @@
           if (selectedFiles) return;
           bundledPhotosAvailable = true;
           updateWelcome();
-          if (session && !welcome.hidden) showTrial();
+          if (session && !finishedPart() && !welcome.hidden) showTrial();
         };
-        probe.src = bundledPhotoFolder + photos[0];
+        probe.src = bundledPhotoFolder + parts[0][0];
       }
 
       folderInput.addEventListener("change", () => {
@@ -419,12 +607,12 @@
           const directlyInFolder = file.webkitRelativePath.split("/").length === 2;
           if (directlyInFolder && photoNames.has(file.name)) files.set(file.name, file);
         }
-        const missing = photos.length - files.size;
+        const missing = photoNames.size - files.size;
         selectedFiles = missing ? null : files;
         const status = get("source-status");
         status.textContent = missing
-          ? `这个文件夹缺少 ${missing} 张照片。请选择完整的 target_110_images 文件夹。`
-          : `已找到全部 ${photos.length} 张照片。`;
+          ? `这个文件夹缺少 ${missing} 张照片。请选择完整的 target_1056_all8_margin_0.085 文件夹。`
+          : `已找到全部 ${photoNames.size} 张照片。`;
         status.classList.toggle("error", Boolean(missing));
         status.hidden = false;
         updateWelcome();
@@ -435,10 +623,15 @@
         get("name-error").hidden = true;
       });
 
+      partSelect.addEventListener("change", () => {
+        partSelect.removeAttribute("aria-invalid");
+        get("part-error").hidden = true;
+      });
+
       get("start-form").addEventListener("submit", (event) => {
         event.preventDefault();
         if (!bundledPhotosAvailable && !selectedFiles) return;
-        if (!session) {
+        if (!session || finishedPart()) {
           const name = nameInput.value;
           if (!validName(name)) {
             nameInput.setAttribute("aria-invalid", "true");
@@ -446,8 +639,15 @@
             nameInput.focus();
             return;
           }
-          session = { name, seed: Date.now() % seedModulus, ratings: [] };
-          order = shufflePhotos(session.seed);
+          const part = Number(partSelect.value);
+          if (!validPart(part)) {
+            partSelect.setAttribute("aria-invalid", "true");
+            get("part-error").hidden = false;
+            partSelect.focus();
+            return;
+          }
+          session = { name, part, seed: Date.now() % seedModulus, ratings: [] };
+          order = shufflePhotos(part, session.seed);
           saveSession();
         }
         showTrial();
@@ -522,8 +722,9 @@
       function showTrial() {
         const index = session.ratings.length;
         show(trial);
-        get("counter").textContent = `第 ${index + 1} / ${photos.length} 张`;
+        get("counter").textContent = `第 ${session.part} 部分 · 第 ${index + 1} / ${order.length} 张`;
         get("progress").value = index;
+        get("confirm-unknown").textContent = index + 1 === order.length ? "确认无法判断，完成本部分" : "确认无法判断，进入下一张";
         ratingForm.reset();
         enableRatings(false);
         activePhotoIndex = index;
@@ -590,19 +791,20 @@
         get("confirm-unknown").disabled = true;
         session.ratings.push({ category, confidence });
         saveSession();
+        const ratedSession = session;
         setTimeout(() => {
-          if (session.endedEarly) return;
-          if (session.ratings.length === photos.length) showFinish();
+          if (session !== ratedSession || session.endedEarly) return;
+          if (session.ratings.length === order.length) showFinish();
           else showTrial();
         }, 160);
       }
 
       function requestStop() {
-        if (!session || session.ratings.length === photos.length || stopDialog.open) return;
+        if (!session || finishedPart() || stopDialog.open) return;
         const count = session.ratings.length;
         get("stop-count").textContent = count
-          ? `已完成 ${count} / ${photos.length} 张照片。现在结束将导出这 ${count} 张的结果。`
-          : "已完成 0 张照片。现在结束将下载仅含表头的结果表。";
+          ? `第 ${session.part} 部分已完成 ${count} / ${order.length} 张照片。现在结束将导出这 ${count} 张的结果。`
+          : `第 ${session.part} 部分已完成 0 张照片。现在结束将下载仅含表头的结果表。`;
         stopDialog.showModal();
       }
 
@@ -621,15 +823,29 @@
       function showFinish() {
         enableRatings(false);
         clearPhoto();
-        get("finish-heading").textContent = session.endedEarly ? "评定已提前结束" : "评定完成";
+        get("finish-heading").textContent = `第 ${session.part} 部分${session.endedEarly ? "已提前结束" : "评定完成"}`;
         get("finish-note").textContent = session.endedEarly
-          ? `本次已完成 ${session.ratings.length} / ${photos.length} 张照片。请将下载的 Excel 文件交给研究者，需要时可再次下载。`
-          : `已完成全部 ${photos.length} 张照片的评定。请下载 Excel 结果文件并交给研究者。`;
+          ? `本部分已完成 ${session.ratings.length} / ${order.length} 张照片。请将下载的 Excel 文件交给研究者，需要时可再次下载。`
+          : `已完成本部分全部 ${order.length} 张照片的评定。请下载 Excel 结果文件并交给研究者。`;
+        get("download-error").hidden = true;
         show(finish);
         get("download").focus({ preventScroll: true });
       }
 
       get("download").addEventListener("click", downloadResults);
+      get("previous-results").addEventListener("click", showFinish);
+      get("choose-part").addEventListener("click", () => {
+        nameInput.value = session.name;
+        partSelect.value = "";
+        nameInput.removeAttribute("aria-invalid");
+        partSelect.removeAttribute("aria-invalid");
+        get("name-error").hidden = true;
+        get("part-error").hidden = true;
+        updateWelcome();
+        show(welcome);
+        if (!bundledPhotosAvailable && !selectedFiles) checkBundledPhotos();
+        partSelect.focus();
+      });
 
       function downloadResults() {
         const error = get("download-error");
@@ -637,9 +853,9 @@
         try {
           const rows = session.ratings.map(({ category, confidence }, index) => [order[index], category, confidence]);
           const link = document.createElement("a");
-          const url = URL.createObjectURL(makeWorkbook(rows, session.seed));
+          const url = URL.createObjectURL(makeWorkbook(rows, session.seed, session.part));
           link.href = url;
-          link.download = `scene_indoor_outdoor_result_${session.name}.xlsx`;
+          link.download = `scene_indoor_outdoor_result_${session.name}_part${session.part}.xlsx`;
           document.body.append(link);
           link.click();
           link.remove();
@@ -651,7 +867,7 @@
       }
 
       // A small OOXML workbook with a single sheet and a numeric confidence column.
-      function makeWorkbook(rows, seed) {
+      function makeWorkbook(rows, seed, part) {
         const spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         const packageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -668,10 +884,11 @@
         }).join("");
 
         const description = [
+          `part=${part}`,
           `random_seed=${String(seed).padStart(9, "0")}`,
-          `completion_status=${rows.length === photos.length ? "complete" : "partial"}`,
+          `completion_status=${rows.length === parts[part - 1].length ? "complete" : "partial"}`,
           `completed_count=${rows.length}`,
-          `total_count=${photos.length}`,
+          `total_count=${parts[part - 1].length}`,
         ].join("\n");
 
         return makeZip({
@@ -785,7 +1002,7 @@
       }
 
       get("choose-folder").hidden = !localFile;
-      if (session && (session.endedEarly || session.ratings.length === photos.length)) {
+      if (finishedPart()) {
         showFinish();
       } else {
         updateWelcome();
